@@ -5,6 +5,7 @@ import React from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../auth";
+import { cap, useBadges } from "../badges";
 import { colors } from "../theme";
 
 type Icon = React.ComponentProps<typeof Ionicons>["name"];
@@ -27,6 +28,8 @@ const ITEMS: { icon: Icon; label: string; path: string }[] = [
 export function Drawer({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const router = useRouter();
   const { user, logout } = useAuth();
+  const { badges } = useBadges();
+  const badgeFor = (label: string) => (label === "Friends" ? badges.friendRequests : label === "Messages" ? badges.unreadMessages : 0);
   const go = (path: string) => {
     onClose();
     if (path) router.push(path as never);
@@ -49,6 +52,11 @@ export function Drawer({ visible, onClose }: { visible: boolean; onClose: () => 
               <Pressable key={i.label} onPress={() => go(i.path)} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 13 }}>
                 <Ionicons name={i.icon} size={24} color="#fff" />
                 <Text style={{ color: "#fff", fontSize: 17, marginLeft: 16 }}>{i.label}</Text>
+                {badgeFor(i.label) > 0 ? (
+                  <View style={{ marginLeft: 10, backgroundColor: colors.blue, borderRadius: 10, minWidth: 20, height: 20, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 }}>
+                    <Text style={{ color: "#fff", fontSize: 11, fontWeight: "800" }}>{cap(badgeFor(i.label))}</Text>
+                  </View>
+                ) : null}
               </Pressable>
             ))}
             <Pressable onPress={out} style={{ backgroundColor: colors.card, borderRadius: 12, padding: 14, alignItems: "center", marginTop: 18 }}>

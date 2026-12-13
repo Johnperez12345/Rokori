@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, Friend } from "../../src/api";
+import { useBadges } from "../../src/badges";
 import { Header } from "../../src/Header";
 import { colors } from "../../src/theme";
 
@@ -16,18 +17,22 @@ export default function Thread() {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const list = useRef<FlatList<Msg>>(null);
+  const { refresh: refreshBadges } = useBadges();
 
   const load = useCallback(async () => {
     try {
       const r = await api<{ user: Friend; messages: Msg[] }>(`/messages/${userId}`);
       setOther(r.user);
-      setMsgs(r.messages);
+      setMsgs((old) => (old.length === r.messages.length && old[old.length - 1]?.id === r.messages[r.messages.length - 1]?.id ? old : r.messages));
+      refreshBadges(); // opening the chat marks it read, so the blue badge goes away
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
     }
-  }, [userId]);
+  }, [userId, refreshBadges]);
   useEffect(() => {
     load();
+    const t = setInterval(load, 4000); // new messages from your friend show up while you're here
+    return () => clearInterval(t);
   }, [load]);
 
   const send = async () => {

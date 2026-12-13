@@ -3,6 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import React from "react";
 import { ActivityIndicator, View } from "react-native";
 import { AuthProvider, useAuth } from "../src/auth";
+import { BadgeProvider } from "../src/badges";
 import { colors } from "../src/theme";
 
 function Root() {
@@ -23,6 +24,7 @@ function Root() {
         <Stack.Screen name="search" />
         <Stack.Screen name="notifications" />
         <Stack.Screen name="friends" />
+        <Stack.Screen name="servers/[id]" />
         <Stack.Screen name="thread/[userId]" />
         <Stack.Screen name="avatar" />
         <Stack.Screen name="settings" />
@@ -39,7 +41,9 @@ export default function Layout() {
   return (
     <AuthProvider>
       <StatusBar style="light" />
-      <Root />
+      <BadgeProvider>
+        <Root />
+      </BadgeProvider>
     </AuthProvider>
   );
 }

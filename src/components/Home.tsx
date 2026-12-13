@@ -6,15 +6,16 @@ import { useRouter } from "expo-router";
 import React from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { Friend, Game } from "../api";
+import { cap, useBadges } from "../badges";
 import { APP_NAME, colors } from "../theme";
 
-export function TopBar(p: { unread: number; onMenu: () => void; onSearch: () => void; onBell: () => void; onCoins: () => void }) {
+export function TopBar(p: { unread: number; menuDot?: boolean; onMenu: () => void; onSearch: () => void; onBell: () => void; onCoins: () => void }) {
   return (
     <View style={s.top}>
       <View style={s.row}>
         <Pressable onPress={p.onMenu} hitSlop={10}>
           <Ionicons name="menu" size={34} color="#fff" />
-          <View style={s.menuDot} />
+          {p.menuDot ? <View style={s.menuDot} /> : null}
         </Pressable>
         <Text style={s.logo}>{APP_NAME.toUpperCase()}</Text>
       </View>
@@ -56,11 +57,19 @@ export function TabRow({ active, onChange }: { active: string; onChange: (t: str
 export function FriendsRow({ friends }: { friends: Friend[] }) {
   const router = useRouter();
   const [sel, setSel] = useState<Friend | null>(null);
+  const { badges } = useBadges();
+  // Join the exact server the friend is in (or find them by id if it is an older entry)
+  const joinPath = (f: Friend) => (f.currentGame?.serverId ? `/play/${f.currentGame.id}?server=${f.currentGame.serverId}` : `/play/${f.currentGame!.id}?friend=${f.id}`);
   return (
     <View style={s.friends}>
       <Pressable style={s.friend} onPress={() => router.push("/friends")}>
         <View style={[s.avatar, { backgroundColor: colors.card, alignItems: "center", justifyContent: "center" }]}>
           <Ionicons name="person-add-outline" size={30} color="#fff" />
+          {badges.friendRequests > 0 ? (
+            <View style={s.smallBadge}>
+              <Text style={s.smallBadgeText}>{cap(badges.friendRequests)}</Text>
+            </View>
+          ) : null}
         </View>
         <Text style={s.friendName}>Add friends</Text>
       </Pressable>
@@ -79,7 +88,7 @@ export function FriendsRow({ friends }: { friends: Friend[] }) {
         <View style={{ backgroundColor: "#1b1c1f", padding: 16, gap: 10, borderTopLeftRadius: 16, borderTopRightRadius: 16 }}>
           <Text style={[s.friendName, { textAlign: "center", fontSize: 17 }]}>{sel?.currentGame?.title ?? sel?.username}</Text>
           {([
-            sel?.currentGame ? ["Join", `/play/${sel.currentGame.id}`, "#335FFF"] : null,
+            sel?.currentGame ? ["Join", joinPath(sel), "#335FFF"] : null,
             ["Chat with " + sel?.username, `/thread/${sel?.id}`, "#393b3d"],
             ["View profile", `/user/${sel?.id}`, "transparent"],
           ].filter(Boolean) as string[][]).map(([label, path, bg]) => (
@@ -132,6 +141,8 @@ const s = StyleSheet.create({
   menuDot: { position: "absolute", top: 2, right: 0, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.blue },
   badge: { position: "absolute", top: -8, right: -10, minWidth: 22, height: 22, borderRadius: 11, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   badgeText: { color: "#fff", fontSize: 12, fontWeight: "700" },
+  smallBadge: { position: "absolute", top: -2, right: -2, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center", paddingHorizontal: 5, borderWidth: 2, borderColor: colors.bg },
+  smallBadgeText: { color: "#fff", fontSize: 11, fontWeight: "800" },
   tabs: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: colors.card },
   tab: { paddingVertical: 14, paddingHorizontal: 18, borderBottomWidth: 2, borderBottomColor: "transparent" },
   tabActive: { borderBottomColor: "#fff" },

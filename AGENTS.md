@@ -6,6 +6,8 @@ See **PLAN.md** for milestone status — continue from the first unchecked item.
 - `db/schema.ts` — Drizzle schema (source of truth). Change it, then `npx drizzle-kit generate --name <verb_thing>`. Never edit applied migrations.
 - `netlify/database/migrations/` — generated + one custom seed migration.
 - `server/index.ts` — Node http server (API + static `dist/`), runs migrations on boot. `netlify/functions/api.mts` — single router for all `/api/*` routes (name kept from the original Netlify layout) (URLPattern table). Bearer-token sessions (SHA-256 hashed tokens in `sessions`).
+- `netlify/lib/servers.ts` — live game servers ("rooms") kept **in memory** (single Node instance, as on Render): join/auto-join, position + chat sync, 20s idle timeout. Where a player is playing (`currentGame.serverId`) comes from here, not from `users.current_game_id`. The 3D page never talks to the API: it posts `{pos}`/`{say}` to the app (`app/play/[id].tsx`), which relays to `/api/servers/:id/sync` ~3x/s and feeds the answer back through `window.setPlayers` / `window.addChat`.
+- `src/badges.tsx` — polls `GET /api/badges` (unread chats, friend requests, notifications) for the small blue badges.
 - `netlify/lib/auth.ts` — username/password validation, scrypt hashing, age calc.
 - `app/` (to be created) — expo-router screens. `main` in package.json is `expo-router/entry`, so `app/` must exist for the web export to build.
 

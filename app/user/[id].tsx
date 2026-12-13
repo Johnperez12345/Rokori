@@ -39,7 +39,7 @@ export default function UserProfile() {
               <Text style={{ color: colors.muted }}>@{u.username.toLowerCase()} · {d.friends} Friends</Text>
             </View>
           </View>
-          {u.currentGame ? <Button title="Join" onPress={() => router.push(`/play/${u.currentGame!.id}`)} /> : null}
+          {u.currentGame ? <Button title="Join" onPress={() => router.push((u.currentGame!.serverId ? `/play/${u.currentGame!.id}?server=${u.currentGame!.serverId}` : `/play/${u.currentGame!.id}?friend=${u.id}`) as never)} /> : null}
           <Button title="Chat" variant="secondary" onPress={() => router.push(`/thread/${u.id}`)} />
           <Text style={{ color: "#fff", fontSize: 19, fontWeight: "800" }}>Currently Wearing</Text>
           {wearing.length ? wearing.map((i) => (

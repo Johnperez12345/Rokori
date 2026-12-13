@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, Friend } from "../src/api";
+import { cap, useBadges } from "../src/badges";
 import { Header } from "../src/Header";
 import { colors } from "../src/theme";
 
@@ -15,11 +16,18 @@ export default function Friends() {
   const [l, setL] = useState<Lists>({ friends: [], incoming: [], outgoing: [] });
   const [q, setQ] = useState("");
   const [found, setFound] = useState<Found[]>([]);
+  const { refresh: refreshBadges } = useBadges();
 
   const load = useCallback(() => api<Lists>("/friends").then(setL).catch(() => {}), []);
   useEffect(() => {
     load();
-  }, [load]);
+    refreshBadges();
+    const t = setInterval(() => {
+      load();
+      refreshBadges();
+    }, 6000);
+    return () => clearInterval(t);
+  }, [load, refreshBadges]);
   useEffect(() => {
     if (!q.trim()) return setFound([]);
     const t = setTimeout(() => api<{ users: Found[] }>(`/users/search?q=${encodeURIComponent(q.trim())}`).then((r) => setFound(r.users)).catch(() => {}), 300);
@@ -29,6 +37,7 @@ export default function Friends() {
   const act = async (path: string, userId: number) => {
     await api(path, { method: "POST", body: { userId } }).catch(() => {});
     await load();
+    refreshBadges();
     if (q.trim()) api<{ users: Found[] }>(`/users/search?q=${encodeURIComponent(q.trim())}`).then((r) => setFound(r.users)).catch(() => {});
   };
 
@@ -49,7 +58,16 @@ export default function Friends() {
       ) : null}
     </Pressable>
   );
-  const Title = ({ t }: { t: string }) => <Text style={{ color: "#fff", fontSize: 20, fontWeight: "800", marginVertical: 10 }}>{t}</Text>;
+  const Title = ({ t, badge }: { t: string; badge?: number }) => (
+    <View style={{ flexDirection: "row", alignItems: "center", marginVertical: 10, gap: 8 }}>
+      <Text style={{ color: "#fff", fontSize: 20, fontWeight: "800" }}>{t}</Text>
+      {badge ? (
+        <View style={{ backgroundColor: colors.blue, borderRadius: 10, minWidth: 20, height: 20, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 }}>
+          <Text style={{ color: "#fff", fontSize: 11, fontWeight: "800" }}>{cap(badge)}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
 
   return (
     <SafeAreaView style={{ flex: 1 }}>
@@ -64,7 +82,7 @@ export default function Friends() {
               : u.relation === "incoming" ? { label: "Accept", onPress: () => act("/friends/accept", u.id) }
               : { label: u.relation === "friends" ? "Friends" : "Sent", onPress: () => {} }} />
         ))}
-        {l.incoming.length ? <Title t={`Requests (${l.incoming.length})`} /> : null}
+        {l.incoming.length ? <Title t={`Requests (${l.incoming.length})`} badge={l.incoming.length} /> : null}
         {l.incoming.map((u) => <Row key={u.id} u={u} action={{ label: "Accept", onPress: () => act("/friends/accept", u.id) }} />)}
         <Title t={`Friends (${l.friends.length})`} />
         {l.friends.map((u) => <Row key={u.id} u={u} />)}

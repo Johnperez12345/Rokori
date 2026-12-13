@@ -10,6 +10,7 @@ import {
   validateUsername,
   verifyPassword,
 } from "../lib/auth.js";
+import { join as joinServer, leave as leaveServer, listRooms, playersIn, presenceOf, ServerError, sync as syncServer, type Look } from "../lib/servers.js";
 
 type User = typeof users.$inferSelect;
 type Game = typeof games.$inferSelect;
@@ -42,9 +43,11 @@ const gameDto = (g: Game) => ({
   rating: ratingOf(g),
   likes: g.likes,
   dislikes: g.dislikes,
-  playing: g.playing,
+  // people actually in a live server right now (plus the stored demo count)
+  playing: g.playing + playersIn(g.id),
   visits: g.visits,
   isFeatured: g.isFeatured,
+  serverSize: g.serverSize,
 });
 
 const isVerified = (u: User) =>
@@ -63,20 +66,40 @@ const meDto = (u: User) => ({
 });
 
 async function userDtos(list: User[]) {
-  const gameIds = [...new Set(list.map((u) => u.currentGameId).filter((x): x is number => !!x))];
+  // Where a real player is playing comes from the live servers, so it is gone the moment they leave.
+  const live = new Map(list.map((u) => [u.id, presenceOf(u.id)] as const));
+  const gameOf = (u: User) => live.get(u.id)?.gameId ?? (u.isSeed && u.isOnline ? u.currentGameId : null);
+  const gameIds = [...new Set(list.map(gameOf).filter((x): x is number => !!x))];
   const gameRows = gameIds.length ? await db.select().from(games).where(inArray(games.id, gameIds)) : [];
   const byId = new Map(gameRows.map((g) => [g.id, g]));
   return list.map((u) => {
-    const g = u.isOnline && u.currentGameId ? byId.get(u.currentGameId) : undefined;
+    const gid = gameOf(u);
+    const g = gid ? byId.get(gid) : undefined;
     return {
       id: u.id,
       verified: isVerified(u),
       username: u.username,
       avatarUrl: u.avatarUrl,
-      isOnline: u.isOnline,
-      currentGame: g ? { id: g.id, title: g.title } : null,
+      isOnline: u.isOnline || !!live.get(u.id),
+      currentGame: g ? { id: g.id, title: g.title, serverId: live.get(u.id)?.serverId ?? null } : null,
     };
   });
+}
+
+const DEFAULT_SKIN = "#f5cd9a";
+/** How other players see this user's avatar inside a game. */
+function lookOf(u: User): Look {
+  let a: Record<string, unknown> = {};
+  try {
+    a = u.avatar ? JSON.parse(u.avatar) : {};
+  } catch {}
+  return {
+    skin: /^#[0-9a-f]{3,6}$/i.test(String(a.skin)) ? String(a.skin) : DEFAULT_SKIN,
+    shirt: "#335FFF",
+    pants: "#2b2d33",
+    items: String(a.items ?? "").replace(/[^a-z,]/g, ""),
+    gender: a.gender === "f" ? "f" : "m",
+  };
 }
 
 const avatarFor = (_username: string) =>
@@ -261,7 +284,10 @@ route("POST", "/auth/logout", async (req) => {
   if (header.startsWith("Bearer ")) {
     const tokenHash = hashToken(header.slice(7));
     const [s] = await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash)).returning();
-    if (s) await db.update(users).set({ isOnline: false, currentGameId: null }).where(eq(users.id, s.userId));
+    if (s) {
+      leaveServer(s.userId);
+      await db.update(users).set({ isOnline: false, currentGameId: null }).where(eq(users.id, s.userId));
+    }
   }
   return json({ ok: true });
 });
@@ -335,9 +361,8 @@ route("GET", "/games/:id", async (req, p) => {
     .limit(50);
   const [mine] = await db.select().from(ratings).where(and(eq(ratings.gameId, id), eq(ratings.userId, me.id))).limit(1);
   const ids = await friendIds(me.id);
-  const friendsPlaying = ids.length
-    ? await db.select().from(users).where(and(inArray(users.id, ids), eq(users.currentGameId, id), eq(users.isOnline, true)))
-    : [];
+  const friendUsers = ids.length ? await db.select().from(users).where(inArray(users.id, ids)) : [];
+  const friendsPlaying = friendUsers.filter((u) => presenceOf(u.id)?.gameId === id);
   return json({
     game: gameDto(g),
     myVote: mine ? (mine.liked ? "up" : "down") : null,
@@ -380,14 +405,95 @@ route("POST", "/games/:id/rate", async (req, p) => {
 route("POST", "/games/:id/play", async (req, p) => {
   const me = await requireUser(req);
   const id = Number(p.id);
-  const [g] = await db
-    .update(games)
-    .set({ visits: sql`${games.visits} + 1`, trendScore: sql`${games.trendScore} + 1` })
-    .where(eq(games.id, id))
-    .returning();
-  if (!g) throw new HttpError(404, "Game not found.");
+  const b = await body(req);
+  const [game] = await db.select().from(games).where(eq(games.id, id)).limit(1);
+  if (!game) throw new HttpError(404, "Game not found.");
+  const friends = new Set(await friendIds(me.id));
+  const friendId = Number(b.friendId);
+  // Join a specific server (Servers list), a friend's server, or the best open one.
+  const server = joinServer(
+    {
+      userId: me.id,
+      username: me.username,
+      verified: isVerified(me),
+      avatarUrl: me.avatarUrl,
+      chatEnabled: me.chatEnabled,
+      look: lookOf(me),
+    },
+    {
+      gameId: id,
+      size: game.serverSize,
+      serverId: typeof b.serverId === "string" && b.serverId ? b.serverId : undefined,
+      friendId: friends.has(friendId) ? friendId : undefined,
+      friendIds: friends,
+    },
+  );
+  // a reconnect after a dropped connection isn't a new visit
+  const [g] = b.rejoin
+    ? [game]
+    : await db
+        .update(games)
+        .set({ visits: sql`${games.visits} + 1`, trendScore: sql`${games.trendScore} + 1` })
+        .where(eq(games.id, id))
+        .returning();
   await db.update(users).set({ isOnline: true, currentGameId: id }).where(eq(users.id, me.id));
-  return json({ game: gameDto(g) });
+  return json({ game: gameDto(g), server: { id: server.id, count: server.count, max: server.max } });
+});
+
+route("POST", "/servers/leave", async (req) => {
+  const me = await requireUser(req);
+  const b = await body(req);
+  const sid = typeof b.serverId === "string" ? b.serverId : undefined;
+  leaveServer(me.id, sid);
+  if (!presenceOf(me.id)) await db.update(users).set({ currentGameId: null }).where(eq(users.id, me.id));
+  return json({ ok: true });
+});
+
+// Called ~3x a second from inside a game: sends my position, returns everyone else's.
+const syncUsers = new Map<string, { user: User; at: number }>();
+route("POST", "/servers/:sid/sync", async (req, p) => {
+  const token = (req.headers.get("authorization") || "").slice(7);
+  const hit = syncUsers.get(token);
+  let me = hit && Date.now() - hit.at < 5000 ? hit.user : null;
+  if (!me) {
+    me = await requireUser(req);
+    syncUsers.set(token, { user: me, at: Date.now() });
+    if (syncUsers.size > 500) for (const [k, v] of syncUsers) if (Date.now() - v.at > 5000) syncUsers.delete(k);
+  }
+  const b = await body(req);
+  return json(syncServer(p.sid, me.id, { state: b.s as never, say: b.say, since: Number(b.since) || 0 }));
+});
+
+route("GET", "/games/:id/servers", async (req, p) => {
+  const me = await requireUser(req);
+  const id = Number(p.id);
+  const [game] = await db.select().from(games).where(eq(games.id, id)).limit(1);
+  if (!game) throw new HttpError(404, "Game not found.");
+  const friends = new Set(await friendIds(me.id));
+  // only the first few faces are shown on a card, so don't ship every avatar
+  const all = listRooms(id, friends).map((r) => ({ ...r, hasFriend: r.players.some((x) => x.isFriend), players: r.players.slice(0, 5) }));
+  const mine = presenceOf(me.id);
+  return json({
+    game: { id: game.id, title: game.title, thumbnailUrl: game.thumbnailUrl },
+    serverSize: game.serverSize,
+    myServerId: mine?.gameId === id ? mine.serverId : null,
+    friendsServers: all.filter((r) => r.hasFriend),
+    servers: all.filter((r) => !r.hasFriend),
+  });
+});
+
+// Small blue dots: unread chats, pending friend requests, unread notifications.
+route("GET", "/badges", async (req) => {
+  const me = await requireUser(req);
+  const count = async (q: PromiseLike<{ n: number }[]>) => (await q)[0]?.n ?? 0;
+  const [unreadMessages, friendRequests, unreadNotifications] = await Promise.all([
+    me.chatEnabled
+      ? count(db.select({ n: sql<number>`count(*)::int` }).from(messages).where(and(eq(messages.recipientId, me.id), eq(messages.isRead, false))))
+      : 0,
+    count(db.select({ n: sql<number>`count(*)::int` }).from(friendships).where(and(eq(friendships.addresseeId, me.id), eq(friendships.status, "pending")))),
+    count(db.select({ n: sql<number>`count(*)::int` }).from(notifications).where(and(eq(notifications.userId, me.id), eq(notifications.isRead, false)))),
+  ]);
+  return json({ unreadMessages, friendRequests, unreadNotifications });
 });
 
 route("GET", "/friends", async (req) => {
@@ -640,7 +746,7 @@ export default async (req: Request) => {
     }
     return withCors(json({ error: "Not found" }, 404));
   } catch (e) {
-    if (e instanceof HttpError) return withCors(json({ error: e.message }, e.status));
+    if (e instanceof HttpError || e instanceof ServerError) return withCors(json({ error: e.message }, e.status));
     console.error(e);
     return withCors(json({ error: "Something went wrong. Please try again." }, 500));
   }

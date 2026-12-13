@@ -49,7 +49,7 @@ export type Friend = {
   username: string;
   avatarUrl: string | null;
   isOnline: boolean;
-  currentGame: { id: number; title: string } | null;
+  currentGame: { id: number; title: string; serverId?: string | null } | null;
 };
 export type Game = {
   id: number;

@@ -9,7 +9,7 @@ import { api, Friend } from "../../src/api";
 import { Header } from "../../src/Header";
 import { colors } from "../../src/theme";
 
-type GameFull = { id: number; title: string; creator: string; genre: string; description: string; thumbnailUrl: string; rating: number; likes: number; dislikes: number; playing: number; visits: number };
+type GameFull = { id: number; title: string; creator: string; genre: string; description: string; thumbnailUrl: string; rating: number; likes: number; dislikes: number; playing: number; visits: number; serverSize: number };
 type Detail = {
   game: GameFull;
   myVote: "up" | "down" | null;
@@ -68,7 +68,16 @@ export default function GameDetail() {
     await AsyncStorage.setItem(`played_${id}`, "1");
     router.push(`/play/${g.id}`);
   };
-  const info = [["Visits", g.visits.toLocaleString()], ["Content Maturity", "Minimal"], ["Developer", g.creator], ["Genre", g.genre], ["Voice Chat", "Not supported"], ["Camera", "Supported"]];
+  const info: [string, string, (() => void)?][] = [
+    ["Visits", g.visits.toLocaleString()],
+    ["Content Maturity", "Minimal"],
+    ["Developer", g.creator],
+    ["Server Size", String(g.serverSize)],
+    ["Genre", g.genre],
+    ["Voice Chat", "Not supported"],
+    ["Camera", "Supported"],
+    ["Servers", "View  ›", () => router.push(`/servers/${g.id}`)],
+  ];
 
   return (
     <SafeAreaView style={{ flex: 1 }}>
@@ -106,11 +115,11 @@ export default function GameDetail() {
         <Text onPress={() => setMore(!more)} style={{ ...white, textDecorationLine: "underline", marginTop: 4 }}>{more ? "less" : "more"}</Text>
 
         <Text style={head}>Information</Text>
-        {info.map(([k, v]) => (
-          <View key={k} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: colors.card }}>
+        {info.map(([k, v, onPress]) => (
+          <Pressable key={k} disabled={!onPress} onPress={onPress} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: colors.card }}>
             <Text style={{ color: colors.muted }}>{k}</Text>
             <Text style={white}>{v}</Text>
-          </View>
+          </Pressable>
         ))}
 
         <Text style={head}>Comments</Text>

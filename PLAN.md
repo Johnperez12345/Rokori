@@ -14,4 +14,6 @@ An original game-platform mobile app (Expo + React Native + TypeScript, also exp
 9. [ ] Polish: skeleton loaders, pull to refresh, transitions, safe areas
 
 10. [x] 3D world: `public/game3d.html` (three.js obby + plaza, joystick/jump, bots) shown in WebView (native) or iframe (web); 3D avatar editor (colors saved on device)
-11. [ ] Real multiplayer, Moments feed, Communities/Trades/Plus/Gift Cards, avatar items shop
+11. [x] Live servers: players in the same server see each other in the 3D world (position sync + in-server chat), Join a friend / pick a server, Servers screen, Server Size per game
+12. [x] Blue unread badges: Chat tab, Add friends, drawer, hamburger dot (`GET /api/badges`)
+13. [ ] Moments feed, Communities/Trades/Plus/Gift Cards, private servers (Plus), avatar items shop

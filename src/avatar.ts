@@ -24,4 +24,18 @@ export function worldUrl(mode: "play" | "preview", c: AvatarColors, name: string
 }
 
 export type Game3DProps = { mode: "play" | "preview"; colors: AvatarColors; name: string; title?: string; chat?: boolean; verified?: boolean; onMessage?: (m: string) => void };
-export type Game3DHandle = { setColors: (c: AvatarColors) => void };
+
+/** Another player in the same server, as sent by /servers/:id/sync. */
+export type RemotePlayer = {
+  id: number;
+  name: string;
+  verified: boolean;
+  look: { skin: string; shirt: string; pants: string; items: string; gender: string };
+  s: { x: number; y: number; z: number; r: number; e: string; w: 0 | 1; a: 0 | 1 };
+};
+export type ChatLine = { seq: number; userId: number; name: string; text: string };
+export type Game3DHandle = {
+  setColors: (c: AvatarColors) => void;
+  setPlayers: (players: RemotePlayer[]) => void;
+  addChat: (lines: ChatLine[]) => void;
+};

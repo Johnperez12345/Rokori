@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, Game, HomeData } from "../../src/api";
+import { useBadges } from "../../src/badges";
 import { FriendsRow, GameCard, TabRow, TopBar } from "../../src/components/Home";
 import { Drawer } from "../../src/components/Drawer";
 import { colors } from "../../src/theme";
@@ -19,6 +20,7 @@ export default function Home() {
   const [tab, setTab] = useState("For you");
   const [menu, setMenu] = useState(false);
   const [plusNote, setPlusNote] = useState(false);
+  const { badges, refresh: refreshBadges } = useBadges();
 
   const load = useCallback(async () => {
     try {
@@ -29,10 +31,14 @@ export default function Home() {
     }
   }, []);
 
+  // Reload on focus, then every 10s so a friend who just started playing shows up with a Join button.
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load]),
+      refreshBadges();
+      const t = setInterval(load, 10000);
+      return () => clearInterval(t);
+    }, [load, refreshBadges]),
   );
 
   useEffect(() => {
@@ -66,6 +72,7 @@ export default function Home() {
     <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
       <TopBar
         unread={data.unreadNotifications}
+        menuDot={badges.unreadMessages + badges.friendRequests > 0}
         onMenu={() => setMenu(true)}
         onSearch={() => router.push("/search")}
         onBell={() => router.push("/notifications")}

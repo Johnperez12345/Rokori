@@ -64,6 +64,8 @@ export const games = pgTable("games", {
   playing: integer().notNull().default(0),
   trendScore: integer("trend_score").notNull().default(0),
   isFeatured: boolean("is_featured").notNull().default(false),
+  // max players in one live server of this game
+  serverSize: integer("server_size").notNull().default(6),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

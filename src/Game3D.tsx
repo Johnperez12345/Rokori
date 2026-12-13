@@ -9,6 +9,8 @@ export const Game3D = forwardRef<Game3DHandle, Game3DProps>(function Game3D(p, r
   const [url] = useState(() => worldUrl(p.mode, p.colors, p.name, p.title, p.chat, p.verified));
   useImperativeHandle(ref, () => ({
     setColors: (c) => web.current?.injectJavaScript(`window.setColors && window.setColors(${JSON.stringify(c)}); true;`),
+    setPlayers: (list) => web.current?.injectJavaScript(`window.setPlayers && window.setPlayers(${JSON.stringify(list)}); true;`),
+    addChat: (lines) => web.current?.injectJavaScript(`window.addChat && window.addChat(${JSON.stringify(lines)}); true;`),
   }));
   if (!API_BASE) {
     return (

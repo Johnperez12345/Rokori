@@ -4,6 +4,7 @@ import React, { useCallback, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, Friend } from "../../src/api";
+import { useBadges } from "../../src/badges";
 import { colors } from "../../src/theme";
 
 type Convo = { user: Friend; lastMessage: { body: string; fromMe: boolean } | null; unread: number };
@@ -12,16 +13,26 @@ export default function Chat() {
   const router = useRouter();
   const [items, setItems] = useState<Convo[] | null>(null);
   const [enabled, setEnabled] = useState(true);
+  const { refresh: refreshBadges } = useBadges();
 
+  // Load when the tab opens, then keep checking so new messages (and their blue badge) appear on their own.
   useFocusEffect(
     useCallback(() => {
-      api<{ chatEnabled: boolean; conversations: Convo[] }>("/conversations")
-        .then((r) => {
-          setEnabled(r.chatEnabled);
-          setItems(r.conversations);
-        })
-        .catch(() => setItems([]));
-    }, []),
+      const load = () =>
+        api<{ chatEnabled: boolean; conversations: Convo[] }>("/conversations")
+          .then((r) => {
+            setEnabled(r.chatEnabled);
+            setItems(r.conversations);
+          })
+          .catch(() => setItems((old) => old ?? []));
+      load();
+      refreshBadges();
+      const t = setInterval(() => {
+        load();
+        refreshBadges();
+      }, 5000);
+      return () => clearInterval(t);
+    }, [refreshBadges]),
   );
 
   return (
