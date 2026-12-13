@@ -16,6 +16,9 @@ export default function Play() {
   const [colors, setColors] = useState<AvatarColors | null>(null);
   const [title, setTitle] = useState("");
 
+  const [ready, setReady] = useState(false);
+  const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
+
   useEffect(() => {
     Promise.all([loadColors(), api<{ game: { title: string } }>(`/games/${id}/play`, { method: "POST" }).catch(() => null)]).then(([c, r]) => {
       setTitle(r?.game.title ?? "");
@@ -25,13 +28,15 @@ export default function Play() {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#000" }}>
-      {colors ? <Game3D mode="play" colors={colors} name={user?.username ?? "Player"} title={title} /> : <ActivityIndicator color="#fff" style={{ marginTop: 80 }} />}
+      {colors ? <Game3D mode="play" colors={colors} name={user?.username ?? "Player"} title={title} onMessage={(m) => (m === "leave" ? leave() : m === "ready" && setReady(true))} /> : <ActivityIndicator color="#fff" style={{ marginTop: 80 }} />}
+      {ready ? null : (
       <Pressable
-        onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+        onPress={leave}
         style={{ position: "absolute", top: insets.top + 8, right: 12, width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(0,0,0,0.55)", alignItems: "center", justifyContent: "center" }}
       >
         <Ionicons name="close" size={26} color="#fff" />
       </Pressable>
+      )}
     </View>
   );
 }

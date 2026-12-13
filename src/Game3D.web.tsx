@@ -1,4 +1,4 @@
-import React, { createElement, forwardRef, useImperativeHandle, useRef, useState } from "react";
+import React, { createElement, forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { View } from "react-native";
 import { Game3DHandle, Game3DProps, worldUrl } from "./avatar";
 
@@ -6,6 +6,13 @@ import { Game3DHandle, Game3DProps, worldUrl } from "./avatar";
 export const Game3D = forwardRef<Game3DHandle, Game3DProps>(function Game3D(p, ref) {
   const frame = useRef<{ contentWindow?: { setColors?: (c: unknown) => void } } | null>(null);
   const [url] = useState(() => worldUrl(p.mode, p.colors, p.name, p.title));
+  useEffect(() => {
+    const on = (e: MessageEvent) => {
+      if (e.source === (frame.current?.contentWindow as unknown)) p.onMessage?.(e.data);
+    };
+    window.addEventListener("message", on);
+    return () => window.removeEventListener("message", on);
+  });
   useImperativeHandle(ref, () => ({ setColors: (c) => frame.current?.contentWindow?.setColors?.(c) }));
   return (
     <View style={{ flex: 1 }}>

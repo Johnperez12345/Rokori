@@ -19,5 +19,5 @@ export const Game3D = forwardRef<Game3DHandle, Game3DProps>(function Game3D(p, r
       </View>
     );
   }
-  return <WebView ref={web} source={{ uri: url }} style={{ flex: 1, backgroundColor: "#121214" }} javaScriptEnabled domStorageEnabled originWhitelist={["*"]} />;
+  return <WebView ref={web} source={{ uri: url }} style={{ flex: 1, backgroundColor: "#121214" }} javaScriptEnabled domStorageEnabled onMessage={(e) => p.onMessage?.(e.nativeEvent.data)} originWhitelist={["*"]} />;
 });

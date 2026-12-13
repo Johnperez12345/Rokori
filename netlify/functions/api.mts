@@ -29,7 +29,7 @@ const json = (data: unknown, status = 200) =>
 
 const ratingOf = (g: Pick<Game, "likes" | "dislikes">) => {
   const total = g.likes + g.dislikes;
-  return total === 0 ? 0 : Math.round((g.likes / total) * 100);
+  return total === 0 ? 100 : Math.round((g.likes / total) * 100);
 };
 
 const gameDto = (g: Game) => ({
@@ -151,7 +151,6 @@ async function onboard(user: User) {
   ];
   if (frosty) notes.push({ userId: user.id, type: "friend_request", title: "New friend request", body: "Frosty_Fox sent you a friend request.", actorId: frosty.id, createdAt: ago(5) });
   if (starling && featured) notes.push({ userId: user.id, type: "game_invite", title: "Game invite", body: `Starling99 invited you to play ${featured.title}.`, actorId: starling.id, gameId: featured.id, createdAt: ago(12) });
-  if (featured) notes.push({ userId: user.id, type: "game_update", title: "New update", body: `${featured.title} just added Night 30 and frost wolf taming.`, gameId: featured.id, createdAt: ago(60) });
   await db.insert(notifications).values(notes);
 
   if (user.chatEnabled) {

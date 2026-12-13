@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-export type AvatarColors = { skin: string; shirt: string; pants: string };
+export type AvatarColors = { skin: string; shirt: string; pants: string; items?: string };
 export const DEFAULT_COLORS: AvatarColors = { skin: "#f5cd9a", shirt: "#335FFF", pants: "#2b2d33" };
 export const SKINS = ["#f5cd9a", "#e0ac69", "#c68642", "#8d5524", "#ffdbac", "#9bb7ff"];
 export const SHIRTS = ["#335FFF", "#e6563c", "#2dbe6c", "#b23ce6", "#e6c63c", "#ffffff", "#111111", "#ff7ab8"];
@@ -19,9 +19,9 @@ export const saveColors = (c: AvatarColors) => AsyncStorage.setItem(KEY, JSON.st
 
 export const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? "";
 export function worldUrl(mode: "play" | "preview", c: AvatarColors, name: string, title = "") {
-  const qs = new URLSearchParams({ mode, name, title, skin: c.skin, shirt: c.shirt, pants: c.pants });
+  const qs = new URLSearchParams({ mode, name, title, items: c.items ?? "", skin: c.skin, shirt: c.shirt, pants: c.pants });
   return `${API_BASE}/game3d.html?${qs.toString()}`;
 }
 
-export type Game3DProps = { mode: "play" | "preview"; colors: AvatarColors; name: string; title?: string };
+export type Game3DProps = { mode: "play" | "preview"; colors: AvatarColors; name: string; title?: string; onMessage?: (m: string) => void };
 export type Game3DHandle = { setColors: (c: AvatarColors) => void };
