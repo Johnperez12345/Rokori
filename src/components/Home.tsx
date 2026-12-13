@@ -1,8 +1,9 @@
+import { useState } from "react";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { Friend, Game } from "../api";
 import { APP_NAME, colors } from "../theme";
 
@@ -53,6 +54,7 @@ export function TabRow({ active, onChange }: { active: string; onChange: (t: str
 
 export function FriendsRow({ friends }: { friends: Friend[] }) {
   const router = useRouter();
+  const [sel, setSel] = useState<Friend | null>(null);
   return (
     <View style={s.friends}>
       <Pressable style={s.friend} onPress={() => router.push("/friends")}>
@@ -62,7 +64,7 @@ export function FriendsRow({ friends }: { friends: Friend[] }) {
         <Text style={s.friendName}>Add friends</Text>
       </Pressable>
       {friends.map((f) => (
-        <Pressable key={f.id} style={s.friend} onPress={() => router.push(`/thread/${f.id}`)}>
+        <Pressable key={f.id} style={s.friend} onPress={() => setSel(f)}>
           <View>
             <Image source={f.avatarUrl ? { uri: f.avatarUrl } : undefined} style={s.avatar} contentFit="cover" />
             {f.isOnline ? <View style={s.online} /> : null}
@@ -71,6 +73,21 @@ export function FriendsRow({ friends }: { friends: Friend[] }) {
           <Text style={s.friendGame} numberOfLines={1}>{f.currentGame?.title ?? " "}</Text>
         </Pressable>
       ))}
+      <Modal visible={!!sel} transparent animationType="slide" onRequestClose={() => setSel(null)}>
+        <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)" }} onPress={() => setSel(null)} />
+        <View style={{ backgroundColor: "#1b1c1f", padding: 16, gap: 10, borderTopLeftRadius: 16, borderTopRightRadius: 16 }}>
+          <Text style={[s.friendName, { textAlign: "center", fontSize: 17 }]}>{sel?.currentGame?.title ?? sel?.username}</Text>
+          {([
+            sel?.currentGame ? ["Join", `/play/${sel.currentGame.id}`, "#335FFF"] : null,
+            ["Chat with " + sel?.username, `/thread/${sel?.id}`, "#393b3d"],
+            ["View profile", `/user/${sel?.id}`, "transparent"],
+          ].filter(Boolean) as string[][]).map(([label, path, bg]) => (
+            <Pressable key={label} onPress={() => { setSel(null); router.push(path as never); }} style={{ backgroundColor: bg, borderRadius: 10, padding: 13, alignItems: "center" }}>
+              <Text style={{ color: "#fff", fontWeight: "700" }}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Modal>
     </View>
   );
 }

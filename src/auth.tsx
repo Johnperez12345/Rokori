@@ -9,6 +9,7 @@ type Ctx = {
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
   signup: (username: string, password: string, birthdate: string) => Promise<void>;
+  refresh: () => Promise<void>;
   logout: () => Promise<void>;
 };
 
@@ -54,6 +55,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       login: async (username, password) => accept(await api<AuthResponse>("/auth/login", { method: "POST", body: { username, password } })),
       signup: async (username, password, birthdate) =>
         accept(await api<AuthResponse>("/auth/signup", { method: "POST", body: { username, password, birthdate } })),
+      refresh: async () => setUser((await api<{ user: Me }>("/auth/me")).user),
       logout: async () => {
         try {
           await api("/auth/logout", { method: "POST" });

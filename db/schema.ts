@@ -27,6 +27,8 @@ export const users = pgTable(
     isOnline: boolean("is_online").notNull().default(false),
     currentGameId: integer("current_game_id"),
     coins: integer().notNull().default(0),
+    avatar: text(),
+    owned: text().notNull().default(""),
     isSeed: boolean("is_seed").notNull().default(false),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },

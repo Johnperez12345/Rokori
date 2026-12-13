@@ -74,8 +74,8 @@ async function userDtos(list: User[]) {
   });
 }
 
-const avatarFor = (username: string) =>
-  `https://api.dicebear.com/9.x/adventurer/png?seed=${encodeURIComponent(username)}&size=256&backgroundColor=d1d4f9`;
+const avatarFor = (_username: string) =>
+  "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNTAiIGhlaWdodD0iMTUwIj48cmVjdCB3aWR0aD0iMTUwIiBoZWlnaHQ9IjE1MCIgZmlsbD0iIzM5M2IzZCIvPjxyZWN0IHg9IjMwIiB5PSIxMDAiIHdpZHRoPSI5MCIgaGVpZ2h0PSI1MCIgZmlsbD0iIzMzNUZGRiIvPjxyZWN0IHg9IjQyIiB5PSIzMiIgd2lkdGg9IjY2IiBoZWlnaHQ9IjY4IiByeD0iMTAiIGZpbGw9IiNmNWNkOWEiLz48cGF0aCBkPSJNNTggNTV2MTJNOTIgNTV2MTJNNTYgNzhxMTkgMTYgMzggMCIgc3Ryb2tlPSIjMTExIiBzdHJva2Utd2lkdGg9IjYiIGZpbGw9Im5vbmUiLz48L3N2Zz4=";
 
 async function createSession(userId: number) {
   const token = newToken();
@@ -147,7 +147,7 @@ async function onboard(user: User) {
   const ago = (min: number) => new Date(Date.now() - min * 60_000);
   const notes: (typeof notifications.$inferInsert)[] = [
     { userId: user.id, type: "welcome", title: "Welcome to Rokori!", body: "Your account is ready. Explore games, add friends and customize your avatar.", createdAt: ago(1) },
-    { userId: user.id, type: "coins", title: "You received 80 Kori", body: "A welcome gift to spend in the Avatar Shop.", createdAt: ago(2) },
+    { userId: user.id, type: "coins", title: "You received 80 Rokur", body: "A welcome gift to spend in the Avatar Shop.", createdAt: ago(2) },
   ];
   if (frosty) notes.push({ userId: user.id, type: "friend_request", title: "New friend request", body: "Frosty_Fox sent you a friend request.", actorId: frosty.id, createdAt: ago(5) });
   if (starling && featured) notes.push({ userId: user.id, type: "game_invite", title: "Game invite", body: `Starling99 invited you to play ${featured.title}.`, actorId: starling.id, gameId: featured.id, createdAt: ago(12) });
@@ -652,3 +652,47 @@ function withCors(res: Response) {
   return res;
 }
 
+
+// ---------------------------------------------------------------- avatar & Rokur
+const PRICES: Record<string, number> = { hat: 15, face: 10, outerwear: 20, back: 20, shoulder: 25, gear: 30 };
+const list = (s: unknown) => String(s ?? "").split(",").filter(Boolean);
+const avatarState = (u: User) => ({ avatar: u.avatar ? JSON.parse(u.avatar) : null, owned: list(u.owned), coins: u.coins, prices: PRICES });
+
+route("GET", "/avatar", async (req) => json(avatarState(await requireUser(req))));
+
+route("POST", "/avatar", async (req) => {
+  const me = await requireUser(req);
+  const b = await body(req);
+  const a = (b.avatar ?? {}) as Record<string, unknown>;
+  const owned = list(me.owned);
+  const clean: Record<string, string> = {};
+  for (const k of ["skin", "shirt", "pants"]) if (/^#[0-9a-f]{3,6}$/i.test(String(a[k]))) clean[k] = String(a[k]);
+  clean.gender = a.gender === "f" ? "f" : "m";
+  clean.items = list(a.items).filter((i) => /^[a-z]+$/.test(i) && (!PRICES[i] || owned.includes(i))).join(",");
+  const head = typeof b.head === "string" && b.head.startsWith("data:image/png;base64,") && b.head.length < 150000 ? b.head : null;
+  const [u] = await db.update(users).set({ avatar: JSON.stringify(clean), ...(head ? { avatarUrl: head } : {}) }).where(eq(users.id, me.id)).returning();
+  return json(avatarState(u));
+});
+
+route("POST", "/avatar/buy", async (req) => {
+  const me = await requireUser(req);
+  const item = String((await body(req)).item);
+  const price = PRICES[item];
+  if (!price) throw new HttpError(400, "This item is not for sale.");
+  if (list(me.owned).includes(item)) return json(avatarState(me));
+  const [u] = await db
+    .update(users)
+    .set({ coins: sql`${users.coins} - ${price}`, owned: sql`${users.owned} || ${"," + item}` })
+    .where(and(eq(users.id, me.id), sql`${users.coins} >= ${price}`, sql`position(${"," + item} in ${users.owned}) = 0`))
+    .returning();
+  if (!u) throw new HttpError(400, "Not enough Rokur.");
+  return json(avatarState(u));
+});
+
+route("GET", "/profile/:id", async (req, p) => {
+  await requireUser(req);
+  const [u] = await db.select().from(users).where(eq(users.id, Number(p.id))).limit(1);
+  if (!u) throw new HttpError(404, "Player not found.");
+  const [dto] = await userDtos([u]);
+  return json({ user: dto, avatar: u.avatar ? JSON.parse(u.avatar) : null, friends: (await friendIds(u.id)).length, prices: PRICES });
+});

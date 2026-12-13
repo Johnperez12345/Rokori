@@ -23,7 +23,7 @@ export default function Me() {
         <View style={{ alignItems: "center", marginTop: 12, marginBottom: 28 }}>
           <Image source={user?.avatarUrl ? { uri: user.avatarUrl } : undefined} style={{ width: 110, height: 110, borderRadius: 55, backgroundColor: colors.card }} />
           <Text style={{ color: "#fff", fontSize: 24, fontWeight: "800", marginTop: 14 }}>{user?.username}</Text>
-          <Text style={{ color: colors.muted, marginTop: 4 }}>{user?.coins ?? 0} Kori</Text>
+          <Text style={{ color: colors.muted, marginTop: 4 }}>{user?.coins ?? 0} Rokur</Text>
         </View>
         <Row icon="shirt-outline" label="Avatar" onPress={() => router.push("/avatar")} />
         <Row icon="people-outline" label="Friends" onPress={() => router.push("/friends")} />

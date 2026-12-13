@@ -1,0 +1,5 @@
+ALTER TABLE "users" ADD COLUMN "avatar" text;
+--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN "owned" text NOT NULL DEFAULT '';
+--> statement-breakpoint
+UPDATE "users" SET "avatar_url" = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNTAiIGhlaWdodD0iMTUwIj48cmVjdCB3aWR0aD0iMTUwIiBoZWlnaHQ9IjE1MCIgZmlsbD0iIzM5M2IzZCIvPjxyZWN0IHg9IjMwIiB5PSIxMDAiIHdpZHRoPSI5MCIgaGVpZ2h0PSI1MCIgZmlsbD0iIzMzNUZGRiIvPjxyZWN0IHg9IjQyIiB5PSIzMiIgd2lkdGg9IjY2IiBoZWlnaHQ9IjY4IiByeD0iMTAiIGZpbGw9IiNmNWNkOWEiLz48cGF0aCBkPSJNNTggNTV2MTJNOTIgNTV2MTJNNTYgNzhxMTkgMTYgMzggMCIgc3Ryb2tlPSIjMTExIiBzdHJva2Utd2lkdGg9IjYiIGZpbGw9Im5vbmUiLz48L3N2Zz4=';

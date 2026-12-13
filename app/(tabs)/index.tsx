@@ -65,7 +65,7 @@ export default function Home() {
         onMenu={() => setMenu(true)}
         onSearch={() => router.push("/search")}
         onBell={() => router.push("/notifications")}
-        onCoins={() => router.push("/soon?title=Kori")}
+        onCoins={() => router.push("/soon?title=Rokur")}
       />
       <TabRow active={tab} onChange={setTab} />
       {tab === "Charts" ? (
