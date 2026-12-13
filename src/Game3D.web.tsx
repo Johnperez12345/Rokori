@@ -5,7 +5,7 @@ import { Game3DHandle, Game3DProps, worldUrl } from "./avatar";
 // Web: same 3D page in an iframe.
 export const Game3D = forwardRef<Game3DHandle, Game3DProps>(function Game3D(p, ref) {
   const frame = useRef<{ contentWindow?: { setColors?: (c: unknown) => void } } | null>(null);
-  const [url] = useState(() => worldUrl(p.mode, p.colors, p.name, p.title));
+  const [url] = useState(() => worldUrl(p.mode, p.colors, p.name, p.title, p.chat));
   useEffect(() => {
     const on = (e: MessageEvent) => {
       if (e.source === (frame.current?.contentWindow as unknown)) p.onMessage?.(e.data);

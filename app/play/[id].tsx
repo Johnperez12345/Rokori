@@ -28,7 +28,7 @@ export default function Play() {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#000" }}>
-      {colors ? <Game3D mode="play" colors={colors} name={user?.username ?? "Player"} title={title} onMessage={(m) => (m === "leave" ? leave() : m === "ready" && setReady(true))} /> : <ActivityIndicator color="#fff" style={{ marginTop: 80 }} />}
+      {colors ? <Game3D mode="play" colors={colors} name={user?.username ?? "Player"} title={title} chat={user?.chatEnabled !== false} onMessage={(m) => { if (m === "leave") leave(); else if (m === "ready") setReady(true); else if (["nav:/chat", "nav:/avatar", "nav:/rokur"].includes(m)) router.replace(m.slice(4) as never); }} /> : <ActivityIndicator color="#fff" style={{ marginTop: 80 }} />}
       {ready ? null : (
       <Pressable
         onPress={leave}

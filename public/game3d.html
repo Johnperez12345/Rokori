@@ -25,6 +25,18 @@
   #tabs button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;font-size:13px}
   #jump svg{width:44px;height:44px}
   @media (orientation:landscape){#menu{padding:12px 70px}#tabs button{flex-direction:row;justify-content:center}}
+  #joy{display:none;bottom:auto;pointer-events:none;background:rgba(20,20,22,.25);border:3px solid rgba(255,255,255,.45)}
+  #knob{background:rgba(255,255,255,.85)}
+  #jump{background:rgba(20,30,20,.45);border:3px solid rgba(255,255,255,.25);color:#8dff9a}
+  #hud{top:auto!important;bottom:calc(10px + env(safe-area-inset-bottom));pointer-events:none}
+  .rb,#pill{position:fixed;top:calc(10px + env(safe-area-inset-top));height:44px;background:rgba(18,18,20,.85);border-radius:22px;z-index:6}
+  #mb.rb{width:44px;padding:0;border-radius:50%}
+  #pill{left:64px;display:flex}#pill button{background:none;width:46px;padding:0}
+  .panel{display:none;position:fixed;left:12px;top:calc(62px + env(safe-area-inset-top));z-index:4;flex-direction:column;background:rgba(25,27,29,.88);border-radius:12px;padding:8px;color:#fff}
+  #dd{left:64px;width:190px}#dd button{background:none;text-align:left}
+  #chat{width:min(300px,80vw)}#ct{display:flex}#ct button{flex:1;background:none;border-radius:0;border-bottom:2px solid #555;padding:8px}#ct .on{border-color:#fff}
+  #log{height:90px;overflow:auto;font-size:14px;padding:8px 2px}#log p{margin:4px 0}
+  #say{border:0;border-radius:18px;padding:10px 14px;background:#111;color:#fff;font:15px system-ui;user-select:text;-webkit-user-select:text}
 </style>
 </head>
 <body>
@@ -211,17 +223,18 @@ var joy=$('joy'),knob=$('knob'),joyId=null,camId=null,lastX=0,lastY=0,yaw=0,pitc
 function joyMove(e){var r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
   var dx=e.clientX-cx,dy=e.clientY-cy,m=Math.min(Math.hypot(dx,dy),55),a=Math.atan2(dy,dx);
   var nx=Math.cos(a)*m,ny=Math.sin(a)*m;knob.style.left=(45+nx)+'px';knob.style.top=(45+ny)+'px';jx=nx/55;jy=-ny/55;}
-joy.addEventListener('pointerdown',function(e){joyId=e.pointerId;joyMove(e);e.preventDefault();});
 $('jump').addEventListener('pointerdown',function(e){jumpReq=true;e.preventDefault();});
 addEventListener('pointerdown',function(e){
-  if(e.target===joy||e.target===knob||e.target===$('jump'))return;
+  if(e.target!==renderer.domElement)return;
+  if(!PREVIEW&&joyId===null&&e.clientX<innerWidth*.45&&e.clientY>innerHeight*.35){
+    joyId=e.pointerId;joy.style.display='block';joy.style.left=(e.clientX-65)+'px';joy.style.top=(e.clientY-65)+'px';joyMove(e);return;}
   camId=e.pointerId;lastX=e.clientX;lastY=e.clientY;drag=true;
 });
 addEventListener('pointermove',function(e){
   if(e.pointerId===joyId)joyMove(e);
   else if(e.pointerId===camId){yaw-=(e.clientX-lastX)*0.006*sens;pitch=Math.max(0.05,Math.min(1.3,pitch+(e.clientY-lastY)*0.005));lastX=e.clientX;lastY=e.clientY;}
 });
-function up(e){if(e.pointerId===joyId){joyId=null;jx=jy=0;knob.style.left='45px';knob.style.top='45px';}if(e.pointerId===camId){camId=null;drag=false;}}
+function up(e){if(e.pointerId===joyId){joyId=null;jx=jy=0;joy.style.display='none';knob.style.left='45px';knob.style.top='45px';}if(e.pointerId===camId){camId=null;drag=false;}}
 addEventListener('pointerup',up);addEventListener('pointercancel',up);
 addEventListener('wheel',function(e){dist=Math.max(6,Math.min(30,dist+e.deltaY*0.02));});
 addEventListener('resize',function(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
@@ -232,14 +245,40 @@ function send(m){if(window.ReactNativeWebView)window.ReactNativeWebView.postMess
 function el(html){var d=document.createElement('div');d.innerHTML=html;return d.firstChild;}
 if(!PREVIEW){
   $('hud').style.top='62px';
-  var btn=el('<button id="mb" aria-label="Menu">\u2630</button>');
+  var btn=el('<button id="mb" class="rb" aria-label="Menu"></button>');
   var menu=el('<div id="menu"><div id="tabs"></div><div id="body"></div><div id="bar"><button data-a="leave">Leave</button><button data-a="respawn">Respawn</button><button data-a="resume" class="main">Resume</button></div></div>');
   document.body.appendChild(menu);document.body.appendChild(btn);
   var svg=function(d){return '<svg viewBox="0 0 24 24">'+d+'</svg>';};
   var ICON={People:'<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-8 12-8 12 0M16 5a3 3 0 010 6M18 14c2 1 3 3 3 6"/>',
     Settings:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="4 2.3"/>',
     Report:'<path d="M5 21V4h13l-3 4.5 3 4.5H5"/>',Help:'<circle cx="12" cy="12" r="9"/><path d="M9 9c1-4 8-2 3 2v3M12 18h0"/>'};
-  $('jump').innerHTML=svg('<path d="M12 20V5M6 11l6-6 6 6"/>');
+  $('jump').innerHTML=svg('<path fill="currentColor" stroke="none" d="M12 3l9 10h-5v7H8v-7H3z"/>');
+  btn.innerHTML=svg('<path d="M7 3l14 4-4 14-14-4zM11 10l4 1-1 4-4-1z"/>');
+  var CHAT=q.get('chat')!=='0';
+  var pill=el('<div id="pill"><button id="dm" aria-label="More"></button><button id="cb" aria-label="Chat"></button></div>');
+  var dd=el('<div id="dd" class="panel">'+(CHAT?'<button data-go="nav:/chat">Friends chat</button>':'')+'<button data-go="nav:/avatar">Avatar shop</button><button data-go="nav:/rokur">Rokur</button><button data-go="respawn">Respawn</button></div>');
+  var chat=el('<div id="chat" class="panel"><div id="ct"><button class="on">Here</button><button data-go="nav:/chat">Friends</button></div><div id="log">\uD83D\uDC4B Say hi! Only you can see this chat for now.</div><input id="say" maxlength="100" placeholder="Tap here to chat" enterkeyhint="send" autocomplete="off"></div>');
+  [pill,dd,chat].forEach(function(n){document.body.appendChild(n);n.addEventListener('pointerdown',function(e){e.stopPropagation();});});
+  $('dm').innerHTML=svg('<path d="M4 7h16M4 12h16M4 17h16"/>');
+  $('cb').innerHTML=svg('<path d="M4 4h16v12h-6l-3 4-1-4H4zM8 8h8M8 12h5"/>');
+  if(!CHAT)$('cb').style.display='none';
+  var toggle=function(n){var v=n.style.display!=='flex';dd.style.display=chat.style.display='none';if(v)n.style.display='flex';};
+  $('dm').onclick=function(){toggle(dd);};$('cb').onclick=function(){toggle(chat);};
+  dd.onclick=chat.onclick=function(e){var go=e.target.dataset.go;if(!go)return;dd.style.display='none';if(go==='respawn')respawn();else send(go);};
+  var bubble=null,timer;
+  var say=$('say');
+  say.addEventListener('keyup',function(e){e.stopPropagation();});
+  say.addEventListener('keydown',function(e){
+    e.stopPropagation();var t=say.value.trim();if(e.key!=='Enter'||!t||!CHAT)return;
+    var line=document.createElement('p');line.textContent=NAME+': '+t;$('log').appendChild(line);$('log').scrollTop=1e5;say.value='';say.blur();
+    var c=document.createElement('canvas');c.width=512;c.height=96;var g=c.getContext('2d');g.font='600 34px system-ui';
+    var s=t.length>26?t.slice(0,25)+'\u2026':t,w=Math.min(500,g.measureText(s).width+48);
+    g.fillStyle='#fff';g.fillRect(256-w/2,14,w,68);g.fillStyle='#222';g.textAlign='center';g.textBaseline='middle';g.fillText(s,256,48);
+    if(bubble)me.group.remove(bubble);
+    bubble=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));
+    bubble.scale.set(8,1.5,1);bubble.position.y=8;me.group.add(bubble);
+    clearTimeout(timer);timer=setTimeout(function(){me.group.remove(bubble);},6000);
+  });
   var draw=function(){
     $('tabs').innerHTML=['People','Settings','Report','Help'].map(function(t){return '<button data-t="'+t+'" class="'+(t===tab?'on':'')+'">'+svg(ICON[t])+t+'</button>';}).join('');
     var body=$('body');
@@ -248,7 +287,7 @@ if(!PREVIEW){
     if(tab==='Report')body.innerHTML='<p class="row">There are no other players to report.</p>';
     if(tab==='Help')body.innerHTML='<p class="row">Left joystick: move</p><p class="row">Jump button: jump</p><p class="row">Drag the screen: rotate camera</p>';
   };
-  var show=function(v){menu.style.display=v?'flex':'none';jx=jy=0;if(v)draw();};
+  var show=function(v){dd.style.display=chat.style.display='none';$('pill').style.display=v?'none':'flex';menu.style.display=v?'flex':'none';jx=jy=0;if(v)draw();};
   btn.onclick=function(){show(menu.style.display!=='flex');};
   menu.addEventListener('pointerdown',function(e){e.stopPropagation();});
   menu.onclick=function(e){var d=e.target.dataset;
