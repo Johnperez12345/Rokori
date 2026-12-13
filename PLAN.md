@@ -1,0 +1,14 @@
+# Rokori — Build Plan
+
+An original game-platform mobile app (Expo + React Native + TypeScript, also exported to web) with username-only accounts.
+
+## Milestones
+1. [x] Project setup: Expo SDK 58, expo-router, web export, Netlify config
+2. [x] Database schema (users, sessions, games, friendships, notifications, messages, ratings) + migrations
+3. [x] Seed data: 20 games, 10 friends (with online status/current game) plus extra community accounts and comments
+4. [x] API (`/api/*` Netlify Function): username availability, sign up (birthday, under-13 chat lock, synthetic `username@app.local`), log in/out, session, home feed, charts, search, game detail/rate/play, friends search/request/accept, notifications, conversations & messages
+5. [x] App shell: `app/` routes, theme tokens, APP_NAME constant, original Rokori logo, API client with persisted session (AsyncStorage)
+6. [x] Auth screens: Welcome, Sign Up (Month/Day/Year, live username check, password rules, eye toggle), Log In, Account Recovery
+7. [x] Home: TopBar, tab row (For you / Charts / Plus + New chip), friends row, featured card, 2-column GameCard grid, BottomTabs
+8. [ ] Other screens: side drawer, Search, Charts, Game detail, Notifications, Chat list + thread, Me tab, Add Friends
+9. [ ] Polish: skeleton loaders, pull to refresh, transitions, safe areas

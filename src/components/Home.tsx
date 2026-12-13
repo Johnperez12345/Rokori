@@ -1,0 +1,107 @@
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { Image } from "expo-image";
+import React from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Friend, Game } from "../api";
+import { APP_NAME, colors } from "../theme";
+
+export function TopBar({ unread }: { unread: number }) {
+  return (
+    <View style={s.top}>
+      <View style={s.row}>
+        <View>
+          <Ionicons name="menu" size={34} color="#fff" />
+          <View style={s.menuDot} />
+        </View>
+        <Text style={s.logo}>{APP_NAME.toUpperCase()}</Text>
+      </View>
+      <View style={[s.row, { gap: 22 }]}>
+        <Ionicons name="search" size={28} color="#fff" />
+        <MaterialCommunityIcons name="hexagon-outline" size={30} color="#fff" />
+        <View>
+          <Ionicons name="notifications-outline" size={28} color="#fff" />
+          {unread > 0 ? (
+            <View style={s.badge}>
+              <Text style={s.badgeText}>{unread > 99 ? "99+" : unread}</Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+export function TabRow({ active, onChange }: { active: string; onChange: (t: string) => void }) {
+  return (
+    <View style={s.tabs}>
+      {["For you", "Charts", "Plus"].map((t) => (
+        <Pressable key={t} onPress={() => onChange(t)} style={[s.tab, active === t && s.tabActive]}>
+          <Text style={{ color: active === t ? "#fff" : colors.muted, fontSize: 18 }}>{t}</Text>
+        </Pressable>
+      ))}
+      <View style={s.chip}>
+        <Text style={{ color: "#fff", fontSize: 16 }}>New</Text>
+      </View>
+    </View>
+  );
+}
+
+export function FriendsRow({ friends }: { friends: Friend[] }) {
+  return (
+    <View style={s.friends}>
+      <View style={s.friend}>
+        <View style={[s.avatar, { backgroundColor: colors.card, alignItems: "center", justifyContent: "center" }]}>
+          <Ionicons name="person-add-outline" size={30} color="#fff" />
+        </View>
+        <Text style={s.friendName}>Add friends</Text>
+      </View>
+      {friends.map((f) => (
+        <View key={f.id} style={s.friend}>
+          <View>
+            <Image source={f.avatarUrl ? { uri: f.avatarUrl } : undefined} style={s.avatar} contentFit="cover" />
+            {f.isOnline ? <View style={s.online} /> : null}
+          </View>
+          <Text style={s.friendName} numberOfLines={1}>{f.username}</Text>
+          <Text style={s.friendGame} numberOfLines={1}>{f.currentGame?.title ?? " "}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function GameCard({ game, featured }: { game: Game; featured?: boolean }) {
+  return (
+    <View style={{ flex: 1 }}>
+      <Image
+        source={{ uri: game.thumbnailUrl }}
+        style={{ width: "100%", aspectRatio: featured ? 16 / 9 : 1.78, borderRadius: 16, backgroundColor: colors.card }}
+        contentFit="cover"
+      />
+      <Text style={[s.gameTitle, featured && { fontSize: 22 }]} numberOfLines={featured ? 2 : 1}>{game.title}</Text>
+      <View style={s.row}>
+        <Ionicons name="thumbs-up" size={18} color={colors.muted} />
+        <Text style={{ color: colors.muted, fontSize: 16, marginLeft: 6 }}>{game.rating}% Rating</Text>
+      </View>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center" },
+  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 12 },
+  logo: { color: "#fff", fontSize: 26, fontWeight: "900", letterSpacing: 1, marginLeft: 12 },
+  menuDot: { position: "absolute", top: 2, right: 0, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.blue },
+  badge: { position: "absolute", top: -8, right: -10, minWidth: 22, height: 22, borderRadius: 11, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
+  badgeText: { color: "#fff", fontSize: 12, fontWeight: "700" },
+  tabs: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: colors.card },
+  tab: { paddingVertical: 14, paddingHorizontal: 18, borderBottomWidth: 2, borderBottomColor: "transparent" },
+  tabActive: { borderBottomColor: "#fff" },
+  chip: { backgroundColor: colors.card, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 8, marginLeft: 4 },
+  friends: { flexDirection: "row", gap: 16, paddingVertical: 20 },
+  friend: { width: 76, alignItems: "center" },
+  avatar: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.card },
+  online: { position: "absolute", right: 0, bottom: 0, width: 18, height: 18, borderRadius: 9, backgroundColor: colors.green, borderWidth: 3, borderColor: colors.bg },
+  friendName: { color: "#fff", fontSize: 13, fontWeight: "700", marginTop: 8 },
+  friendGame: { color: colors.muted, fontSize: 12 },
+  gameTitle: { color: "#fff", fontSize: 17, fontWeight: "700", marginTop: 10, marginBottom: 4 },
+});

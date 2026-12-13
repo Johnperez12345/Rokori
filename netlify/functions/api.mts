@@ -1,0 +1,657 @@
+import type { Config } from "@netlify/functions";
+import { and, desc, eq, gt, ilike, inArray, or, sql, asc, ne } from "drizzle-orm";
+import { db, users, sessions, games, friendships, notifications, messages, ratings } from "../../db/index.js";
+import {
+  ageFrom,
+  hashPassword,
+  hashToken,
+  internalEmailFor,
+  newToken,
+  validatePassword,
+  validateUsername,
+  verifyPassword,
+} from "../lib/auth.js";
+
+type User = typeof users.$inferSelect;
+type Game = typeof games.$inferSelect;
+
+const SESSION_DAYS = 60;
+const LOGIN_ERROR = "Incorrect username or password. Please try again.";
+const TAKEN = "This username is already in use. Please try another.";
+
+class HttpError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+const json = (data: unknown, status = 200) =>
+  Response.json(data, { status, headers: { "cache-control": "no-store" } });
+
+const ratingOf = (g: Pick<Game, "likes" | "dislikes">) => {
+  const total = g.likes + g.dislikes;
+  return total === 0 ? 0 : Math.round((g.likes / total) * 100);
+};
+
+const gameDto = (g: Game) => ({
+  id: g.id,
+  title: g.title,
+  creator: g.creator,
+  genre: g.genre,
+  description: g.description,
+  thumbnailUrl: g.thumbnailUrl,
+  rating: ratingOf(g),
+  likes: g.likes,
+  dislikes: g.dislikes,
+  playing: g.playing,
+  visits: g.visits,
+  isFeatured: g.isFeatured,
+});
+
+const meDto = (u: User) => ({
+  id: u.id,
+  username: u.username,
+  avatarUrl: u.avatarUrl,
+  birthdate: u.birthdate,
+  age: ageFrom(u.birthdate),
+  chatEnabled: u.chatEnabled,
+  coins: u.coins,
+  createdAt: u.createdAt,
+});
+
+async function userDtos(list: User[]) {
+  const gameIds = [...new Set(list.map((u) => u.currentGameId).filter((x): x is number => !!x))];
+  const gameRows = gameIds.length ? await db.select().from(games).where(inArray(games.id, gameIds)) : [];
+  const byId = new Map(gameRows.map((g) => [g.id, g]));
+  return list.map((u) => {
+    const g = u.isOnline && u.currentGameId ? byId.get(u.currentGameId) : undefined;
+    return {
+      id: u.id,
+      username: u.username,
+      avatarUrl: u.avatarUrl,
+      isOnline: u.isOnline,
+      currentGame: g ? { id: g.id, title: g.title } : null,
+    };
+  });
+}
+
+const avatarFor = (username: string) =>
+  `https://api.dicebear.com/9.x/adventurer/png?seed=${encodeURIComponent(username)}&size=256&backgroundColor=d1d4f9`;
+
+async function createSession(userId: number) {
+  const token = newToken();
+  await db.insert(sessions).values({
+    tokenHash: hashToken(token),
+    userId,
+    expiresAt: new Date(Date.now() + SESSION_DAYS * 86400_000),
+  });
+  return token;
+}
+
+async function currentUser(req: Request): Promise<User | null> {
+  const header = req.headers.get("authorization") || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (!token) return null;
+  const rows = await db
+    .select({ user: users })
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .where(and(eq(sessions.tokenHash, hashToken(token)), gt(sessions.expiresAt, new Date())))
+    .limit(1);
+  return rows[0]?.user ?? null;
+}
+
+async function requireUser(req: Request) {
+  const u = await currentUser(req);
+  if (!u) throw new HttpError(401, "Please log in again.");
+  return u;
+}
+
+async function findByUsername(username: string) {
+  const [u] = await db.select().from(users).where(eq(users.usernameLower, username.toLowerCase())).limit(1);
+  return u ?? null;
+}
+
+async function friendIds(userId: number) {
+  const rows = await db
+    .select()
+    .from(friendships)
+    .where(
+      and(
+        eq(friendships.status, "accepted"),
+        or(eq(friendships.requesterId, userId), eq(friendships.addresseeId, userId)),
+      ),
+    );
+  return rows.map((r) => (r.requesterId === userId ? r.addresseeId : r.requesterId));
+}
+
+/** Gives a brand-new account a lived-in starting state: friends, a request, notifications and chats. */
+async function onboard(user: User) {
+  const seedNames = [
+    "pixelpanda_7", "novastrike", "kiwi_kat", "zerogravity", "blazerunner",
+    "starling99", "echo_wolf", "lunabyte", "mochi_bun", "turbotaco",
+  ];
+  const seeds = await db.select().from(users).where(inArray(users.usernameLower, [...seedNames, "frosty_fox"]));
+  const byName = new Map(seeds.map((s) => [s.usernameLower, s]));
+  const friends = seedNames.map((n) => byName.get(n)).filter((x): x is User => !!x);
+  const frosty = byName.get("frosty_fox");
+  if (friends.length) {
+    await db.insert(friendships).values(
+      friends.map((f) => ({ requesterId: f.id, addresseeId: user.id, status: "accepted" })),
+    );
+  }
+  if (frosty) {
+    await db.insert(friendships).values({ requesterId: frosty.id, addresseeId: user.id, status: "pending" });
+  }
+  const [featured] = await db.select().from(games).where(eq(games.isFeatured, true)).limit(1);
+  const starling = byName.get("starling99");
+  const ago = (min: number) => new Date(Date.now() - min * 60_000);
+  const notes: (typeof notifications.$inferInsert)[] = [
+    { userId: user.id, type: "welcome", title: "Welcome to Rokori!", body: "Your account is ready. Explore games, add friends and customize your avatar.", createdAt: ago(1) },
+    { userId: user.id, type: "coins", title: "You received 80 Kori", body: "A welcome gift to spend in the Avatar Shop.", createdAt: ago(2) },
+  ];
+  if (frosty) notes.push({ userId: user.id, type: "friend_request", title: "New friend request", body: "Frosty_Fox sent you a friend request.", actorId: frosty.id, createdAt: ago(5) });
+  if (starling && featured) notes.push({ userId: user.id, type: "game_invite", title: "Game invite", body: `Starling99 invited you to play ${featured.title}.`, actorId: starling.id, gameId: featured.id, createdAt: ago(12) });
+  if (featured) notes.push({ userId: user.id, type: "game_update", title: "New update", body: `${featured.title} just added Night 30 and frost wolf taming.`, gameId: featured.id, createdAt: ago(60) });
+  await db.insert(notifications).values(notes);
+
+  if (user.chatEnabled) {
+    const intro: [string, string, number][] = [
+      ["pixelpanda_7", "yo welcome!! wanna join my house in Block City?", 3],
+      ["novastrike", "gg on that obby earlier", 25],
+      ["kiwi_kat", "i just hatched a legendary pet 🐾", 90],
+    ];
+    const rows = intro
+      .map(([n, body, min]) => ({ f: byName.get(n), body, min }))
+      .filter((r) => r.f)
+      .map((r) => ({ senderId: r.f!.id, recipientId: user.id, body: r.body, createdAt: ago(r.min) }));
+    if (rows.length) await db.insert(messages).values(rows);
+  }
+}
+
+const CANNED = [
+  "haha nice 😄",
+  "wanna play later?",
+  "omg same",
+  "brb getting snacks",
+  "join me in Frostline, we need one more!",
+  "lol yes",
+  "that's so cool",
+];
+
+// ---------------------------------------------------------------- routes
+
+type Handler = (req: Request, params: Record<string, string>, url: URL) => Promise<Response>;
+const routes: { method: string; pattern: URLPattern; handler: Handler }[] = [];
+const route = (method: string, path: string, handler: Handler) =>
+  routes.push({ method, pattern: new URLPattern({ pathname: `/api${path}` }), handler });
+
+const body = async (req: Request) => {
+  try {
+    return (await req.json()) as Record<string, any>;
+  } catch {
+    return {};
+  }
+};
+
+route("GET", "/auth/username-available", async (_req, _p, url) => {
+  const username = (url.searchParams.get("username") || "").trim();
+  const invalid = validateUsername(username);
+  if (invalid) return json({ available: false, reason: invalid });
+  const existing = await findByUsername(username);
+  return json({ available: !existing, reason: existing ? TAKEN : null });
+});
+
+route("POST", "/auth/signup", async (req) => {
+  const b = await body(req);
+  const username = String(b.username || "").trim();
+  const password = String(b.password || "");
+  const birthdate = String(b.birthdate || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthdate) || Number.isNaN(Date.parse(birthdate)))
+    throw new HttpError(400, "Please enter your birthday.");
+  const age = ageFrom(birthdate);
+  if (age < 0 || age > 120) throw new HttpError(400, "Please enter a valid birthday.");
+  const uErr = validateUsername(username);
+  if (uErr) throw new HttpError(400, uErr);
+  const pErr = validatePassword(password, username);
+  if (pErr) throw new HttpError(400, pErr);
+  if (await findByUsername(username)) throw new HttpError(409, TAKEN);
+
+  let user: User;
+  try {
+    [user] = await db
+      .insert(users)
+      .values({
+        username,
+        usernameLower: username.toLowerCase(),
+        internalEmail: internalEmailFor(username),
+        passwordHash: await hashPassword(password),
+        birthdate,
+        chatEnabled: age >= 13,
+        avatarUrl: avatarFor(username),
+        isOnline: true,
+        coins: 80,
+      })
+      .returning();
+  } catch {
+    throw new HttpError(409, TAKEN);
+  }
+  await onboard(user);
+  const token = await createSession(user.id);
+  return json({ token, user: meDto(user) }, 201);
+});
+
+route("POST", "/auth/login", async (req) => {
+  const b = await body(req);
+  const username = String(b.username || "").trim();
+  const password = String(b.password || "");
+  const user = username ? await findByUsername(username) : null;
+  if (!user || user.isSeed || !(await verifyPassword(password, user.passwordHash)))
+    throw new HttpError(401, LOGIN_ERROR);
+  await db.update(users).set({ isOnline: true }).where(eq(users.id, user.id));
+  const token = await createSession(user.id);
+  return json({ token, user: meDto(user) });
+});
+
+route("POST", "/auth/logout", async (req) => {
+  const header = req.headers.get("authorization") || "";
+  if (header.startsWith("Bearer ")) {
+    const tokenHash = hashToken(header.slice(7));
+    const [s] = await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash)).returning();
+    if (s) await db.update(users).set({ isOnline: false, currentGameId: null }).where(eq(users.id, s.userId));
+  }
+  return json({ ok: true });
+});
+
+route("GET", "/auth/me", async (req) => json({ user: meDto(await requireUser(req)) }));
+
+route("POST", "/account/password", async (req) => {
+  const me = await requireUser(req);
+  const b = await body(req);
+  if (!(await verifyPassword(String(b.currentPassword || ""), me.passwordHash)))
+    throw new HttpError(400, "Your current password is incorrect.");
+  const next = String(b.newPassword || "");
+  const err = validatePassword(next, me.username);
+  if (err) throw new HttpError(400, err);
+  await db.update(users).set({ passwordHash: await hashPassword(next) }).where(eq(users.id, me.id));
+  return json({ ok: true });
+});
+
+route("GET", "/home", async (req) => {
+  const me = await requireUser(req);
+  const ids = await friendIds(me.id);
+  const friendRows = ids.length ? await db.select().from(users).where(inArray(users.id, ids)) : [];
+  friendRows.sort((a, b) => Number(b.isOnline) - Number(a.isOnline) || a.username.localeCompare(b.username));
+  const all = await db.select().from(games).orderBy(desc(games.trendScore));
+  const featured = all.find((g) => g.isFeatured) ?? all[0];
+  const [{ count }] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(notifications)
+    .where(and(eq(notifications.userId, me.id), eq(notifications.isRead, false)));
+  return json({
+    friends: await userDtos(friendRows),
+    featured: featured ? gameDto(featured) : null,
+    games: all.filter((g) => g.id !== featured?.id).map(gameDto),
+    unreadNotifications: count,
+    coins: me.coins,
+  });
+});
+
+route("GET", "/charts", async (req) => {
+  await requireUser(req);
+  const all = (await db.select().from(games)).map(gameDto);
+  const by = (fn: (g: ReturnType<typeof gameDto>) => number) => [...all].sort((a, b) => fn(b) - fn(a)).slice(0, 10);
+  const trendMap = new Map((await db.select({ id: games.id, t: games.trendScore }).from(games)).map((r) => [r.id, r.t]));
+  return json({
+    trending: by((g) => trendMap.get(g.id) ?? 0),
+    topRated: by((g) => g.rating * 1000 + g.likes / 1000),
+    mostPlayed: by((g) => g.playing),
+  });
+});
+
+route("GET", "/games", async (req, _p, url) => {
+  await requireUser(req);
+  const q = (url.searchParams.get("q") || "").trim();
+  const rows = q
+    ? await db.select().from(games).where(or(ilike(games.title, `%${q}%`), ilike(games.genre, `%${q}%`), ilike(games.creator, `%${q}%`))).orderBy(desc(games.playing)).limit(30)
+    : await db.select().from(games).orderBy(desc(games.playing));
+  return json({ games: rows.map(gameDto) });
+});
+
+route("GET", "/games/:id", async (req, p) => {
+  const me = await requireUser(req);
+  const id = Number(p.id);
+  const [g] = await db.select().from(games).where(eq(games.id, id)).limit(1);
+  if (!g) throw new HttpError(404, "Game not found.");
+  const commentRows = await db
+    .select({ r: ratings, u: users })
+    .from(ratings)
+    .innerJoin(users, eq(users.id, ratings.userId))
+    .where(and(eq(ratings.gameId, id), sql`${ratings.comment} is not null`))
+    .orderBy(desc(ratings.createdAt))
+    .limit(50);
+  const [mine] = await db.select().from(ratings).where(and(eq(ratings.gameId, id), eq(ratings.userId, me.id))).limit(1);
+  const ids = await friendIds(me.id);
+  const friendsPlaying = ids.length
+    ? await db.select().from(users).where(and(inArray(users.id, ids), eq(users.currentGameId, id), eq(users.isOnline, true)))
+    : [];
+  return json({
+    game: gameDto(g),
+    myVote: mine ? (mine.liked ? "up" : "down") : null,
+    friendsPlaying: await userDtos(friendsPlaying),
+    comments: commentRows.map(({ r, u }) => ({
+      id: r.id,
+      body: r.comment,
+      liked: r.liked,
+      createdAt: r.createdAt,
+      user: { id: u.id, username: u.username, avatarUrl: u.avatarUrl },
+    })),
+  });
+});
+
+route("POST", "/games/:id/rate", async (req, p) => {
+  const me = await requireUser(req);
+  const id = Number(p.id);
+  const b = await body(req);
+  const liked = Boolean(b.liked);
+  const comment = typeof b.comment === "string" && b.comment.trim() ? b.comment.trim().slice(0, 300) : undefined;
+  const [g] = await db.select().from(games).where(eq(games.id, id)).limit(1);
+  if (!g) throw new HttpError(404, "Game not found.");
+  const [prev] = await db.select().from(ratings).where(and(eq(ratings.gameId, id), eq(ratings.userId, me.id))).limit(1);
+  let likes = g.likes;
+  let dislikes = g.dislikes;
+  if (prev) {
+    if (prev.liked) likes--; else dislikes--;
+    await db
+      .update(ratings)
+      .set({ liked, ...(comment ? { comment, createdAt: new Date() } : {}) })
+      .where(eq(ratings.id, prev.id));
+  } else {
+    await db.insert(ratings).values({ userId: me.id, gameId: id, liked, comment: comment ?? null });
+  }
+  if (liked) likes++; else dislikes++;
+  const [updated] = await db.update(games).set({ likes, dislikes }).where(eq(games.id, id)).returning();
+  return json({ game: gameDto(updated), myVote: liked ? "up" : "down" });
+});
+
+route("POST", "/games/:id/play", async (req, p) => {
+  const me = await requireUser(req);
+  const id = Number(p.id);
+  const [g] = await db
+    .update(games)
+    .set({ visits: sql`${games.visits} + 1`, trendScore: sql`${games.trendScore} + 1` })
+    .where(eq(games.id, id))
+    .returning();
+  if (!g) throw new HttpError(404, "Game not found.");
+  await db.update(users).set({ isOnline: true, currentGameId: id }).where(eq(users.id, me.id));
+  return json({ game: gameDto(g) });
+});
+
+route("GET", "/friends", async (req) => {
+  const me = await requireUser(req);
+  const rows = await db
+    .select()
+    .from(friendships)
+    .where(or(eq(friendships.requesterId, me.id), eq(friendships.addresseeId, me.id)));
+  const other = (r: (typeof rows)[number]) => (r.requesterId === me.id ? r.addresseeId : r.requesterId);
+  const allIds = [...new Set(rows.map(other))];
+  const people = allIds.length ? await db.select().from(users).where(inArray(users.id, allIds)) : [];
+  const dtos = new Map((await userDtos(people)).map((d) => [d.id, d]));
+  const pick = (f: (r: (typeof rows)[number]) => boolean) =>
+    rows.filter(f).map((r) => dtos.get(other(r))!).filter(Boolean);
+  const friends = pick((r) => r.status === "accepted").sort(
+    (a, b) => Number(b.isOnline) - Number(a.isOnline) || a.username.localeCompare(b.username),
+  );
+  return json({
+    friends,
+    incoming: pick((r) => r.status === "pending" && r.addresseeId === me.id),
+    outgoing: pick((r) => r.status === "pending" && r.requesterId === me.id),
+  });
+});
+
+route("GET", "/users/search", async (req, _p, url) => {
+  const me = await requireUser(req);
+  const q = (url.searchParams.get("q") || "").trim().toLowerCase().replace(/[%_\\]/g, (c) => `\\${c}`);
+  if (!q) return json({ users: [] });
+  const found = await db
+    .select()
+    .from(users)
+    .where(and(ilike(users.usernameLower, `%${q}%`), ne(users.id, me.id)))
+    .orderBy(asc(users.usernameLower))
+    .limit(25);
+  const ids = found.map((u) => u.id);
+  const rels = ids.length
+    ? await db
+        .select()
+        .from(friendships)
+        .where(
+          or(
+            and(eq(friendships.requesterId, me.id), inArray(friendships.addresseeId, ids)),
+            and(eq(friendships.addresseeId, me.id), inArray(friendships.requesterId, ids)),
+          ),
+        )
+    : [];
+  const dtos = await userDtos(found);
+  return json({
+    users: dtos.map((d) => {
+      const r = rels.find((x) => x.requesterId === d.id || x.addresseeId === d.id);
+      const relation = !r ? "none" : r.status === "accepted" ? "friends" : r.requesterId === me.id ? "outgoing" : "incoming";
+      return { ...d, relation };
+    }),
+  });
+});
+
+route("POST", "/friends/request", async (req) => {
+  const me = await requireUser(req);
+  const targetId = Number((await body(req)).userId);
+  if (!targetId || targetId === me.id) throw new HttpError(400, "Invalid user.");
+  const [target] = await db.select().from(users).where(eq(users.id, targetId)).limit(1);
+  if (!target) throw new HttpError(404, "User not found.");
+  const [existing] = await db
+    .select()
+    .from(friendships)
+    .where(
+      or(
+        and(eq(friendships.requesterId, me.id), eq(friendships.addresseeId, targetId)),
+        and(eq(friendships.requesterId, targetId), eq(friendships.addresseeId, me.id)),
+      ),
+    )
+    .limit(1);
+  if (existing) {
+    // They already asked us: sending a request back accepts it.
+    if (existing.status === "pending" && existing.addresseeId === me.id) {
+      await db.update(friendships).set({ status: "accepted" }).where(eq(friendships.id, existing.id));
+      return json({ relation: "friends" });
+    }
+    return json({ relation: existing.status === "accepted" ? "friends" : "outgoing" });
+  }
+  // Demo accounts accept instantly so the flow can be tried end to end.
+  const status = target.isSeed ? "accepted" : "pending";
+  await db.insert(friendships).values({ requesterId: me.id, addresseeId: targetId, status });
+  if (status === "accepted") {
+    await db.insert(notifications).values({
+      userId: me.id, type: "friend_accepted", title: "Friend request accepted",
+      body: `${target.username} is now your friend.`, actorId: target.id,
+    });
+  } else {
+    await db.insert(notifications).values({
+      userId: target.id, type: "friend_request", title: "New friend request",
+      body: `${me.username} sent you a friend request.`, actorId: me.id,
+    });
+  }
+  return json({ relation: status === "accepted" ? "friends" : "outgoing" });
+});
+
+route("POST", "/friends/accept", async (req) => {
+  const me = await requireUser(req);
+  const fromId = Number((await body(req)).userId);
+  const [r] = await db
+    .update(friendships)
+    .set({ status: "accepted" })
+    .where(and(eq(friendships.requesterId, fromId), eq(friendships.addresseeId, me.id), eq(friendships.status, "pending")))
+    .returning();
+  if (!r) throw new HttpError(404, "Friend request not found.");
+  await db.insert(notifications).values({
+    userId: fromId, type: "friend_accepted", title: "Friend request accepted",
+    body: `${me.username} accepted your friend request.`, actorId: me.id,
+  });
+  return json({ relation: "friends" });
+});
+
+route("POST", "/friends/remove", async (req) => {
+  const me = await requireUser(req);
+  const otherId = Number((await body(req)).userId);
+  await db
+    .delete(friendships)
+    .where(
+      or(
+        and(eq(friendships.requesterId, me.id), eq(friendships.addresseeId, otherId)),
+        and(eq(friendships.requesterId, otherId), eq(friendships.addresseeId, me.id)),
+      ),
+    );
+  return json({ relation: "none" });
+});
+
+route("GET", "/notifications", async (req) => {
+  const me = await requireUser(req);
+  const rows = await db
+    .select()
+    .from(notifications)
+    .where(eq(notifications.userId, me.id))
+    .orderBy(desc(notifications.createdAt))
+    .limit(100);
+  const actorIds = [...new Set(rows.map((r) => r.actorId).filter((x): x is number => !!x))];
+  const actors = actorIds.length ? await db.select().from(users).where(inArray(users.id, actorIds)) : [];
+  const gameIds = [...new Set(rows.map((r) => r.gameId).filter((x): x is number => !!x))];
+  const gameRows = gameIds.length ? await db.select().from(games).where(inArray(games.id, gameIds)) : [];
+  return json({
+    notifications: rows.map((r) => {
+      const a = actors.find((x) => x.id === r.actorId);
+      const g = gameRows.find((x) => x.id === r.gameId);
+      return {
+        id: r.id, type: r.type, title: r.title, body: r.body, isRead: r.isRead, createdAt: r.createdAt,
+        actor: a ? { id: a.id, username: a.username, avatarUrl: a.avatarUrl } : null,
+        game: g ? { id: g.id, title: g.title, thumbnailUrl: g.thumbnailUrl } : null,
+      };
+    }),
+  });
+});
+
+route("POST", "/notifications/read-all", async (req) => {
+  const me = await requireUser(req);
+  await db.update(notifications).set({ isRead: true }).where(eq(notifications.userId, me.id));
+  return json({ ok: true });
+});
+
+route("GET", "/conversations", async (req) => {
+  const me = await requireUser(req);
+  if (!me.chatEnabled) return json({ chatEnabled: false, conversations: [] });
+  const msgs = await db
+    .select()
+    .from(messages)
+    .where(or(eq(messages.senderId, me.id), eq(messages.recipientId, me.id)))
+    .orderBy(desc(messages.createdAt))
+    .limit(500);
+  const ids = await friendIds(me.id);
+  const partnerIds = [...new Set([...msgs.map((m) => (m.senderId === me.id ? m.recipientId : m.senderId)), ...ids])];
+  const people = partnerIds.length ? await db.select().from(users).where(inArray(users.id, partnerIds)) : [];
+  const dtos = await userDtos(people);
+  const conversations = dtos
+    .map((d) => {
+      const thread = msgs.filter((m) => m.senderId === d.id || m.recipientId === d.id);
+      const last = thread[0];
+      return {
+        user: d,
+        lastMessage: last ? { body: last.body, createdAt: last.createdAt, fromMe: last.senderId === me.id } : null,
+        unread: thread.filter((m) => m.recipientId === me.id && !m.isRead).length,
+      };
+    })
+    .sort((a, b) => {
+      const ta = a.lastMessage ? new Date(a.lastMessage.createdAt).getTime() : 0;
+      const tb = b.lastMessage ? new Date(b.lastMessage.createdAt).getTime() : 0;
+      return tb - ta || Number(b.user.isOnline) - Number(a.user.isOnline);
+    });
+  return json({ chatEnabled: true, conversations });
+});
+
+route("GET", "/messages/:userId", async (req, p) => {
+  const me = await requireUser(req);
+  if (!me.chatEnabled) throw new HttpError(403, "Chat is turned off for this account.");
+  const otherId = Number(p.userId);
+  const [other] = await db.select().from(users).where(eq(users.id, otherId)).limit(1);
+  if (!other) throw new HttpError(404, "User not found.");
+  const thread = await db
+    .select()
+    .from(messages)
+    .where(
+      or(
+        and(eq(messages.senderId, me.id), eq(messages.recipientId, otherId)),
+        and(eq(messages.senderId, otherId), eq(messages.recipientId, me.id)),
+      ),
+    )
+    .orderBy(asc(messages.createdAt))
+    .limit(300);
+  await db
+    .update(messages)
+    .set({ isRead: true })
+    .where(and(eq(messages.senderId, otherId), eq(messages.recipientId, me.id), eq(messages.isRead, false)));
+  const [dto] = await userDtos([other]);
+  return json({
+    user: dto,
+    messages: thread.map((m) => ({ id: m.id, body: m.body, createdAt: m.createdAt, fromMe: m.senderId === me.id })),
+  });
+});
+
+route("POST", "/messages/:userId", async (req, p) => {
+  const me = await requireUser(req);
+  if (!me.chatEnabled) throw new HttpError(403, "Chat is turned off for this account.");
+  const otherId = Number(p.userId);
+  const text = String((await body(req)).body || "").trim().slice(0, 500);
+  if (!text) throw new HttpError(400, "Message cannot be empty.");
+  const ids = await friendIds(me.id);
+  if (!ids.includes(otherId)) throw new HttpError(403, "You can only chat with friends.");
+  const [other] = await db.select().from(users).where(eq(users.id, otherId)).limit(1);
+  const [sent] = await db.insert(messages).values({ senderId: me.id, recipientId: otherId, body: text }).returning();
+  const out = [{ id: sent.id, body: sent.body, createdAt: sent.createdAt, fromMe: true }];
+  if (other?.isSeed && other.isOnline) {
+    const reply = CANNED[(sent.id + otherId) % CANNED.length];
+    const [r] = await db
+      .insert(messages)
+      .values({ senderId: otherId, recipientId: me.id, body: reply, isRead: true, createdAt: new Date(Date.now() + 1500) })
+      .returning();
+    out.push({ id: r.id, body: r.body, createdAt: r.createdAt, fromMe: false });
+  }
+  return json({ messages: out });
+});
+
+// ---------------------------------------------------------------- entry
+
+export default async (req: Request) => {
+  const url = new URL(req.url);
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
+  try {
+    for (const r of routes) {
+      if (r.method !== req.method) continue;
+      const m = r.pattern.exec({ pathname: url.pathname });
+      if (m) return withCors(await r.handler(req, (m.pathname.groups ?? {}) as Record<string, string>, url));
+    }
+    return withCors(json({ error: "Not found" }, 404));
+  } catch (e) {
+    if (e instanceof HttpError) return withCors(json({ error: e.message }, e.status));
+    console.error(e);
+    return withCors(json({ error: "Something went wrong. Please try again." }, 500));
+  }
+};
+
+// Native builds call the API cross-origin, so allow bearer-token requests from anywhere.
+const corsHeaders = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "authorization, content-type",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+};
+function withCors(res: Response) {
+  for (const [k, v] of Object.entries(corsHeaders)) res.headers.set(k, v);
+  return res;
+}
+
+export const config: Config = { path: "/api/*" };

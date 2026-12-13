@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Rokori",
+    "slug": "rokori",
+    "scheme": "rokori",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#121214",
+    "ios": { "supportsTablet": false, "bundleIdentifier": "app.rokori.mobile" },
+    "android": { "package": "app.rokori.mobile", "edgeToEdgeEnabled": true },
+    "web": { "bundler": "metro", "output": "single", "name": "Rokori", "themeColor": "#121214", "backgroundColor": "#121214" },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      ["expo-splash-screen", { "backgroundColor": "#121214" }]
+    ],
+    "experiments": { "typedRoutes": false }
+  }
+}
