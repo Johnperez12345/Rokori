@@ -45,5 +45,12 @@ export type Game3DHandle = {
 };
 
 /** A world made in Rokori Studio. */
-export type StudioPart = { t: string; x: number; y: number; z: number; w: number; h: number; d: number; c: string };
-export type StudioWorld = { v: number; parts: StudioPart[] };
+export type StudioScript = { n: string; code: string; on: boolean };
+export type StudioPart = {
+  t: string; x: number; y: number; z: number; w: number; h: number; d: number; c: string;
+  /** v2 (Roblox-style properties): name, rotation Y (deg), material, transparency, CanCollide, CanTouch, bounce power, coin value, scripts in this part */
+  n?: string; r?: number; m?: string; a?: number; cc?: boolean; ct?: boolean; bp?: number; cv?: number; s?: StudioScript[];
+};
+export type StudioEnv = { sky: string; br: number; fog: number; gr: number; ws: number; jp: number };
+/** v2 adds env (Lighting / StarterPlayer / Workspace gravity) and global scripts; `debug` is only set by the app when testing, so script errors show on screen. */
+export type StudioWorld = { v: number; parts: StudioPart[]; env?: Partial<StudioEnv>; scripts?: StudioScript[]; debug?: boolean };

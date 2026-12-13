@@ -490,26 +490,45 @@ const num = (v: unknown, lo: number, hi: number, d = 0) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n * 100) / 100)) : d;
 };
-/** Only ever store a clean, bounded world: known part types, numbers in range, #rrggbb colors. */
+const MATERIALS = ["plastic", "wood", "grass", "brick", "concrete", "sand", "metal", "ice", "glass", "neon"];
+const KIND_NAMES: Record<string, string> = { solid: "Block", lava: "Lava", bounce: "Bounce pad", spawn: "SpawnLocation", checkpoint: "Checkpoint", coin: "Coin", finish: "Finish" };
+const MAX_SCRIPT = 3000, MAX_PART_SCRIPTS = 6, MAX_GLOBAL_SCRIPTS = 10;
+const hex = (v: unknown, d: string) => (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);
+const cleanText = (v: unknown, max: number, d: string) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max) || d;
+/** RokoScript source is just text here; it only ever runs inside the game page's sandboxed interpreter (public/rokoscript.js). */
+function cleanScripts(raw: unknown, max: number) {
+  return (Array.isArray(raw) ? raw : []).slice(0, max).map((r) => {
+    const s = (r ?? {}) as Record<string, unknown>;
+    return { n: cleanText(s.n, 24, "Script"), code: String(s.code ?? "").replace(/\r/g, "").slice(0, MAX_SCRIPT), on: s.on !== false };
+  });
+}
+/** Only ever store a clean, bounded world (v2): known part types and materials, numbers in range, #rrggbb colors, bounded scripts. v1 worlds are upgraded with defaults. */
 function cleanWorld(raw: unknown) {
-  const w = (raw && typeof raw === "object" ? raw : {}) as { parts?: unknown };
+  const w = (raw && typeof raw === "object" ? raw : {}) as { parts?: unknown; env?: unknown; scripts?: unknown };
+  const e = (w.env && typeof w.env === "object" ? w.env : {}) as Record<string, unknown>;
+  const env = { sky: hex(e.sky, "#8fd3ff"), br: num(e.br, 0.3, 2, 1), fog: num(e.fog, 0, 500, 0), gr: num(e.gr, 10, 150, 62), ws: num(e.ws, 4, 40, 15), jp: num(e.jp, 8, 60, 22) };
   const parts = (Array.isArray(w.parts) ? w.parts : []).slice(0, MAX_PARTS).flatMap((r) => {
     const p = (r ?? {}) as Record<string, unknown>;
     if (!PART_TYPES.includes(p.t as never)) return [];
+    const t = p.t as string;
     return [{
-      t: p.t as string,
+      t, n: cleanText(p.n, 24, KIND_NAMES[t]),
       x: num(p.x, -500, 500), y: num(p.y, -200, 500), z: num(p.z, -500, 500),
-      w: num(p.w, 0.5, 200, 4), h: num(p.h, 0.2, 200, 1), d: num(p.d, 0.5, 200, 4),
-      c: typeof p.c === "string" && /^#[0-9a-fA-F]{6}$/.test(p.c) ? p.c : "#9aa0a6",
+      w: num(p.w, 0.5, 200, 4), h: num(p.h, 0.2, 200, 1), d: num(p.d, 0.5, 200, 4), r: num(p.r, -360, 360, 0),
+      c: hex(p.c, "#9aa0a6"), m: MATERIALS.includes(p.m as string) ? (p.m as string) : "plastic", a: num(p.a, 0, 1, 0),
+      cc: p.cc !== false, ct: p.ct !== false, bp: num(p.bp, 10, 120, 46), cv: Math.round(num(p.cv, 1, 100, 1)),
+      s: cleanScripts(p.s, MAX_PART_SCRIPTS),
     }];
   });
-  return { v: 1, parts };
+  return { v: 2, env, scripts: cleanScripts(w.scripts, MAX_GLOBAL_SCRIPTS), parts };
 }
 const DEFAULT_WORLD = {
-  v: 1,
+  v: 2,
+  env: { sky: "#8fd3ff", br: 1, fog: 0, gr: 62, ws: 15, jp: 22 },
+  scripts: [],
   parts: [
-    { t: "solid", x: 0, y: -1, z: 0, w: 80, h: 2, d: 80, c: "#5fae5f" },
-    { t: "spawn", x: 0, y: 0.25, z: 0, w: 4, h: 0.5, d: 4, c: "#335FFF" },
+    { t: "solid", n: "Baseplate", x: 0, y: -1, z: 0, w: 80, h: 2, d: 80, r: 0, c: "#5fae5f", m: "grass", a: 0, cc: true, ct: true, bp: 46, cv: 1, s: [] },
+    { t: "spawn", n: "SpawnLocation", x: 0, y: 0.25, z: 0, w: 4, h: 0.5, d: 4, r: 0, c: "#335FFF", m: "plastic", a: 0, cc: true, ct: true, bp: 46, cv: 1, s: [] },
   ],
 };
 const thumbFor = (title: string) => {
@@ -569,7 +588,7 @@ route("PUT", "/studio/games/:id", async (req, p) => {
   if (b.serverSize !== undefined) set.serverSize = Math.round(num(b.serverSize, 1, 12, g.serverSize));
   if (b.world !== undefined) {
     const w = JSON.stringify(cleanWorld(b.world));
-    if (w.length > 120_000) throw new HttpError(400, "This world is too big.");
+    if (w.length > 250_000) throw new HttpError(400, "This world is too big. Remove some parts or shorten your scripts.");
     set.world = w;
   }
   if (!Object.keys(set).length) return json({ game: studioDto(g) });

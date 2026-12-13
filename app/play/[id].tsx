@@ -157,7 +157,7 @@ export default function Play() {
     if (m === "leave") leave();
     else if (m === "ready") {
       setReady(true);
-      if (worldRef.current) world.current?.setWorld(worldRef.current); // Studio games: build the world now that the page is up
+      if (worldRef.current) world.current?.setWorld({ ...worldRef.current, debug: !!test }); // Studio games: build the world now that the page is up (script errors only show while testing)
     }
     else if (m === "nav:/chat") setFriendsChat(true); // friends chat opens over the game, you stay in the server
     else if (["nav:/rokur", "nav:/avatar"].includes(m)) router.replace(m.slice(4) as never);
