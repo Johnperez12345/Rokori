@@ -66,6 +66,10 @@ export const games = pgTable("games", {
   isFeatured: boolean("is_featured").notNull().default(false),
   // max players in one live server of this game
   serverSize: integer("server_size").notNull().default(6),
+  // games made in Rokori Studio: owner, the world (JSON parts) and whether others can see/play it
+  published: boolean().notNull().default(true),
+  ownerId: integer("owner_id"),
+  world: text(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

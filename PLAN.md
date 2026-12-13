@@ -19,3 +19,5 @@ An original game-platform mobile app (Expo + React Native + TypeScript, also exp
 13. [ ] Moments feed, Communities/Trades/Plus/Gift Cards, private servers (Plus), avatar items shop
 
 14. [x] Roblox-style polish: tap animations on every button (`src/Tap.tsx`), "Server is full -> Wait to join" dialog, friends chat opens over the game (`src/GameChat.tsx`, never leaves the server), browser shows "Install Rokori to play", game turns the phone to landscape (`src/orientation*.ts`)
+
+15. [x] Rokori Studio: make your own games (drawer > Create). `app/studio/*` (my games + editor), `public/studio.html` (three.js editor: add/move/size/color parts, undo), `/api/studio/*` (create, save, publish, delete), games made there are `games` rows with `owner_id` + `world` JSON (`published=false` until published); `public/game3d.html?custom=1` builds the world sent by `setWorld()`

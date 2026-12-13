@@ -6,11 +6,12 @@ import { API_BASE, Game3DHandle, Game3DProps, worldUrl } from "./avatar";
 // Native (iOS/Android): the 3D world is a three.js page shown in a WebView.
 export const Game3D = forwardRef<Game3DHandle, Game3DProps>(function Game3D(p, ref) {
   const web = useRef<WebView>(null);
-  const [url] = useState(() => worldUrl(p.mode, p.colors, p.name, p.title, p.chat, p.verified));
+  const [url] = useState(() => worldUrl(p.mode, p.colors, p.name, p.title, p.chat, p.verified, p.custom));
   useImperativeHandle(ref, () => ({
     setColors: (c) => web.current?.injectJavaScript(`window.setColors && window.setColors(${JSON.stringify(c)}); true;`),
     setPlayers: (list) => web.current?.injectJavaScript(`window.setPlayers && window.setPlayers(${JSON.stringify(list)}); true;`),
     addChat: (lines) => web.current?.injectJavaScript(`window.addChat && window.addChat(${JSON.stringify(lines)}); true;`),
+    setWorld: (w) => web.current?.injectJavaScript(`window.setWorld && window.setWorld(${JSON.stringify(w)}); true;`),
     showChat: () => web.current?.injectJavaScript(`window.showChat && window.showChat(); true;`),
   }));
   if (!API_BASE) {

@@ -25,6 +25,8 @@ function Root() {
         <Stack.Screen name="notifications" />
         <Stack.Screen name="friends" />
         <Stack.Screen name="servers/[id]" />
+        <Stack.Screen name="studio/index" />
+        <Stack.Screen name="studio/[id]" />
         <Stack.Screen name="thread/[userId]" />
         <Stack.Screen name="avatar" />
         <Stack.Screen name="settings" />

@@ -22,3 +22,4 @@ See **PLAN.md** for milestone status — continue from the first unchecked item.
 - `src/GameChat.tsx` — friends chat panel drawn over the game (WebView page sends `nav:/chat`, `app/play/[id].tsx` opens it instead of navigating away).
 - `src/orientation.ts` (web no-op) / `src/orientation.native.ts` — landscape lock while playing; `expo-screen-orientation` is installed by the GitHub Action, not listed in package.json.
 - Web (browser) never joins a server: `app/play/[id].tsx` shows the "Install Rokori to play" screen (`APK_URL` in `src/config.ts`).
+- Studio worlds: JSON `{v:1, parts:[{t,x,y,z,w,h,d,c}]}` with t in solid|lava|bounce|spawn|checkpoint|coin|finish (x,y,z = box center). `cleanWorld()` in `api.mts` validates it (max 300 parts); keep it in sync with `public/studio.html` and `setWorld()` in `public/game3d.html`. Public game lists must filter `games.published = true`.

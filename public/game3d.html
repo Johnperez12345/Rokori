@@ -75,6 +75,7 @@
 if(typeof THREE==='undefined'){document.getElementById('err').style.display='flex';return;}
 var q=new URLSearchParams(location.search);
 var PREVIEW=q.get('mode')==='preview';
+var CUSTOM=q.get('custom')==='1'; /* a game made in Rokori Studio: the world arrives from the app via setWorld() */
 var NAME=q.get('name')||'Player', TITLE=q.get('title')||'';
 var colors={skin:q.get('skin')||'#f5cd9a',shirt:q.get('shirt')||'#335FFF',pants:q.get('pants')||'#2b2d33'};
 var $=function(id){return document.getElementById(id)};
@@ -286,7 +287,7 @@ function addBox(cx,topY,cz,w,d,color,h){
 if(PREVIEW){
   var disc=new THREE.Mesh(new THREE.CylinderGeometry(4,4,0.4,48),new THREE.MeshLambertMaterial({color:0x335FFF}));
   disc.position.y=-0.2;disc.receiveShadow=true;scene.add(disc);
-}else{
+}else if(!CUSTOM){
   addBox(0,0,0,70,70,0x5fae5f,2);
   var grid=new THREE.GridHelper(70,35,0x4c964c,0x4c964c);grid.position.y=0.02;scene.add(grid);
   addBox(0,0.25,0,7,7,0x335FFF,0.25);
@@ -325,6 +326,33 @@ function makeCoin(x,y,z){
   var c=new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.7,0.2,20),new THREE.MeshLambertMaterial({color:0xffd23c,emissive:0x664400}));
   c.rotation.z=Math.PI/2;var g=new THREE.Group();g.add(c);g.position.set(x,y,z);scene.add(g);return {g:g,got:false};
 }
+/* ---------- worlds made in Rokori Studio ---------- */
+var worldReady=!CUSTOM,killY=-10,lavas=[],finishes=[],worldObjs=[];
+window.setWorld=function(w){
+  if(PREVIEW||!CUSTOM)return;
+  worldObjs.forEach(function(o){scene.remove(o);});worldObjs=[];
+  boxes.length=0;coins.length=0;cps.length=0;lavas.length=0;finishes.length=0;won=false;coinCount=0;hud();
+  var sp=null,low=0,parts=(w&&w.parts)||[];
+  parts.forEach(function(p){
+    var x=+p.x,y=+p.y,z=+p.z,pw=+p.w||4,ph=+p.h||1,pd=+p.d||4,col=p.c||'#9aa0a6',top=y+ph/2;
+    low=Math.min(low,y-ph/2);
+    if(p.t==='coin'){var c=makeCoin(x,y,z);coins.push(c);worldObjs.push(c.g);return;}
+    var bb={min:new THREE.Vector3(x-pw/2,y-ph/2,z-pd/2),max:new THREE.Vector3(x+pw/2,top,z+pd/2)};
+    if(p.t==='lava'){
+      var lm=new THREE.Mesh(new THREE.BoxGeometry(pw,ph,pd),new THREE.MeshLambertMaterial({color:col,emissive:0x661a00}));
+      lm.position.set(x,y,z);scene.add(lm);worldObjs.push(lm);lavas.push(bb);return;
+    }
+    var m=addBox(x,top,z,pw,pd,col,ph);worldObjs.push(m);boxes[boxes.length-1].k=p.t;
+    if(p.t==='bounce')m.material.emissive.set(0x550044);
+    if(p.t==='finish'){m.material.emissive.set(0x554400);finishes.push(bb);}
+    if(p.t==='checkpoint')cps.push(new THREE.Vector3(x,top,z));
+    if(p.t==='spawn'&&!sp)sp=new THREE.Vector3(x,top+.05,z);
+  });
+  killY=Math.max(-300,low-40);
+  spawn.copy(sp||new THREE.Vector3(0,5,0));
+  pos.copy(spawn);vel.set(0,0,0);
+  worldReady=true;
+};
 /* ---------- player ---------- */
 var HW=0.7,H=5.2,GRAV=-62,SPEED=15,JUMP=22;
 var pos=spawn.clone(),vel=new THREE.Vector3(),grounded=false,stepOK=false,faceAng=0,walkT=0,coinCount=0,won=false;
@@ -332,7 +360,7 @@ function overlap(b){return pos.x-HW<b.max.x&&pos.x+HW>b.min.x&&pos.y<b.max.y&&po
 function moveAxis(axis,d){
   pos[axis]+=d;
   for(var i=0;i<boxes.length;i++){var b=boxes[i];if(!overlap(b))continue;
-    if(axis==='y'){if(d<=0){pos.y=b.max.y;grounded=true;}else{pos.y=b.min.y-H;}vel.y=0;}
+    if(axis==='y'){if(d<=0){pos.y=b.max.y;if(b.k==='bounce'){vel.y=46;continue;}grounded=true;}else{pos.y=b.min.y-H;}vel.y=0;}
     else if(b.max.y-pos.y<=1.15&&stepOK){pos.y=b.max.y+0.001;}
     else pos[axis]-=d;
   }
@@ -482,6 +510,7 @@ function frame(now){
     camera.lookAt(0,cy,0);sun.position.set(20,40,30);sun.target.position.set(0,0,0);
     renderer.render(scene,camera);return;
   }
+  if(!worldReady){renderer.render(scene,camera);return;}
   var ix=jx+((keys.KeyD||keys.ArrowRight)?1:0)-((keys.KeyA||keys.ArrowLeft)?1:0);
   var iy=jy+((keys.KeyW||keys.ArrowUp)?1:0)-((keys.KeyS||keys.ArrowDown)?1:0);
   var len=Math.hypot(ix,iy);if(len>1){ix/=len;iy/=len;}
@@ -494,7 +523,9 @@ function frame(now){
   walkT+=dt*12*Math.max(amt,0.01);
   me.group.position.copy(pos);me.group.rotation.y=faceAng;
   animate(me,walkT,grounded?amt:0.3,!grounded&&vel.y>0);extraAnim(now);pose(now,amt>.05||!grounded);
-  if(pos.y<-10)respawn();
+  if(pos.y<killY)respawn();
+  for(var li=0;li<lavas.length;li++){if(overlap(lavas[li])){respawn();break;}}
+  if(!won)for(var fi=0;fi<finishes.length;fi++){var fb=finishes[fi];if(pos.x>fb.min.x-.5&&pos.x<fb.max.x+.5&&pos.z>fb.min.z-.5&&pos.z<fb.max.z+.5&&Math.abs(pos.y-fb.max.y)<1.2){won=true;toast('You finished the game! \uD83C\uDF89');}}
   sendPos(now,amt>.05,!grounded);
   cps.forEach(function(c){if(Math.abs(pos.x-c.x)<4&&Math.abs(pos.z-c.z)<4&&Math.abs(pos.y-c.y)<2&&spawn.distanceTo(c)>0.1){spawn.copy(c);toast('Checkpoint!');}});
   coins.forEach(function(c){if(c.got)return;c.g.rotation.y+=dt*3;

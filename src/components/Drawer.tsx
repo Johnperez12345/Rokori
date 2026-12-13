@@ -23,7 +23,7 @@ const ITEMS: { icon: Icon; label: string; path: string }[] = [
   { icon: "settings-outline", label: "Settings", path: "/settings" },
   { icon: "shield-checkmark-outline", label: "Help & Safety", path: soon("Help & Safety") },
   { icon: "school-outline", label: "Learn", path: soon("Learn") },
-  { icon: "construct-outline", label: "Create", path: soon("Create") },
+  { icon: "construct-outline", label: "Create", path: "/studio" },
 ];
 
 export function Drawer({ visible, onClose }: { visible: boolean; onClose: () => void }) {

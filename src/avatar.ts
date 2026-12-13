@@ -18,12 +18,12 @@ export async function loadColors(): Promise<AvatarColors> {
 export const saveColors = (c: AvatarColors) => AsyncStorage.setItem(KEY, JSON.stringify(c)).catch(() => {});
 
 export const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? "";
-export function worldUrl(mode: "play" | "preview", c: AvatarColors, name: string, title = "", chat = true, verified = false) {
-  const qs = new URLSearchParams({ mode, name, title, verified: verified ? "1" : "0", chat: chat ? "1" : "0", items: c.items ?? "", gender: c.gender ?? "m", skin: c.skin, shirt: c.shirt, pants: c.pants });
+export function worldUrl(mode: "play" | "preview", c: AvatarColors, name: string, title = "", chat = true, verified = false, custom = false) {
+  const qs = new URLSearchParams({ mode, custom: custom ? "1" : "0", name, title, verified: verified ? "1" : "0", chat: chat ? "1" : "0", items: c.items ?? "", gender: c.gender ?? "m", skin: c.skin, shirt: c.shirt, pants: c.pants });
   return `${API_BASE}/game3d.html?${qs.toString()}`;
 }
 
-export type Game3DProps = { mode: "play" | "preview"; colors: AvatarColors; name: string; title?: string; chat?: boolean; verified?: boolean; onMessage?: (m: string) => void };
+export type Game3DProps = { mode: "play" | "preview"; colors: AvatarColors; name: string; title?: string; chat?: boolean; verified?: boolean; /** a game made in Studio: its world is sent with setWorld() */ custom?: boolean; onMessage?: (m: string) => void };
 
 /** Another player in the same server, as sent by /servers/:id/sync. */
 export type RemotePlayer = {
@@ -40,4 +40,10 @@ export type Game3DHandle = {
   addChat: (lines: ChatLine[]) => void;
   /** opens the "Here" chat panel inside the 3D page */
   showChat: () => void;
+  /** sends a Studio world (parts) to the 3D page */
+  setWorld: (world: unknown) => void;
 };
+
+/** A world made in Rokori Studio. */
+export type StudioPart = { t: string; x: number; y: number; z: number; w: number; h: number; d: number; c: string };
+export type StudioWorld = { v: number; parts: StudioPart[] };

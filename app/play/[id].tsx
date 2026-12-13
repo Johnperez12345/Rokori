@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Platform, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api, ApiError } from "../../src/api";
-import { AvatarColors, ChatLine, Game3DHandle, loadColors, RemotePlayer } from "../../src/avatar";
+import { AvatarColors, ChatLine, Game3DHandle, loadColors, RemotePlayer, StudioWorld } from "../../src/avatar";
 import { useAuth } from "../../src/auth";
 import { APK_URL, appLink } from "../../src/config";
 import { Game3D } from "../../src/Game3D";
@@ -15,7 +15,7 @@ import { Pressable } from "../../src/Tap";
 import { colors as theme } from "../../src/theme";
 
 type Room = { id: string; count: number; max: number };
-type PlayRes = { game: { title: string }; server: Room };
+type PlayRes = { game: { title: string }; server: Room; world?: StudioWorld | null };
 type SyncRes = { players: RemotePlayer[]; chat: ChatLine[]; seq: number; count: number; max: number };
 type Problem = { kind: "full" | "gone"; message: string };
 
@@ -24,7 +24,7 @@ const WAIT_RETRY_MS = 3000;
 
 export default function Play() {
   // server = a specific server (Servers list / friend's server), friend = "put me wherever this friend is"
-  const { id, server, friend } = useLocalSearchParams<{ id: string; server?: string; friend?: string }>();
+  const { id, server, friend, test } = useLocalSearchParams<{ id: string; server?: string; friend?: string; test?: string }>();
   const router = useRouter();
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
@@ -36,6 +36,8 @@ export default function Play() {
   const [waiting, setWaiting] = useState(false); // "Wait to join": keep retrying a full server until a spot opens
   const [attempt, setAttempt] = useState(0);
   const [friendsChat, setFriendsChat] = useState(false);
+  const [worldData, setWorldData] = useState<StudioWorld | null>(null); // a game made in Studio
+  const worldRef = useRef<StudioWorld | null>(null);
   const [ready, setReady] = useState(false);
   const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
@@ -56,6 +58,22 @@ export default function Play() {
   useEffect(() => {
     if (Platform.OS === "web") return; // the browser can't run the game: it shows the install screen instead
     let dead = false;
+    if (test) {
+      // testing your own Studio game: just you, no server
+      Promise.all([loadColors(), api<{ game: { title: string }; world: StudioWorld }>(`/studio/games/${id}`)]).then(
+        ([c, r]) => {
+          if (dead) return;
+          worldRef.current = r.world;
+          setWorldData(r.world);
+          setTitle(`${r.game.title} (test)`);
+          setColors(c);
+        },
+        (e: unknown) => !dead && setProblem({ kind: "gone", message: e instanceof Error ? e.message : "Couldn't open this game." }),
+      );
+      return () => {
+        dead = true;
+      };
+    }
     const join = api<PlayRes>(`/games/${id}/play`, { method: "POST", body: { serverId: server, friendId: friend ? Number(friend) : undefined } }).then(
       (r): PlayRes | Error => r,
       (e: unknown): Error => (e instanceof Error ? e : new Error(String(e))),
@@ -70,6 +88,8 @@ export default function Play() {
       setWaiting(false);
       if (!(r instanceof Error)) {
         setTitle(r.game.title);
+        worldRef.current = r.world ?? null;
+        setWorldData(r.world ?? null);
         setRoom(r.server);
       }
       setColors(c); // if the join failed for another reason (offline...), the world still opens, just alone
@@ -77,7 +97,7 @@ export default function Play() {
     return () => {
       dead = true;
     };
-  }, [id, server, friend, attempt]);
+  }, [id, server, friend, attempt, test]);
 
   // "Wait to join": try again every few seconds until the server has a free spot.
   useEffect(() => {
@@ -135,7 +155,10 @@ export default function Play() {
       return;
     }
     if (m === "leave") leave();
-    else if (m === "ready") setReady(true);
+    else if (m === "ready") {
+      setReady(true);
+      if (worldRef.current) world.current?.setWorld(worldRef.current); // Studio games: build the world now that the page is up
+    }
     else if (m === "nav:/chat") setFriendsChat(true); // friends chat opens over the game, you stay in the server
     else if (["nav:/rokur", "nav:/avatar"].includes(m)) router.replace(m.slice(4) as never);
   };
@@ -183,7 +206,7 @@ export default function Play() {
   return (
     <View style={{ flex: 1, backgroundColor: "#000" }}>
       {colors ? (
-        <Game3D ref={world} mode="play" colors={colors} name={user?.username ?? "Player"} title={title} chat={user?.chatEnabled !== false} verified={user?.verified} onMessage={onMessage} />
+        <Game3D ref={world} mode="play" colors={colors} name={user?.username ?? "Player"} title={title} chat={user?.chatEnabled !== false} verified={user?.verified} custom={!!worldData} onMessage={onMessage} />
       ) : (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12 }}>
           <ActivityIndicator color="#fff" size="large" />

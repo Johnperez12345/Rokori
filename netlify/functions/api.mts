@@ -311,7 +311,7 @@ route("GET", "/home", async (req) => {
   const ids = await friendIds(me.id);
   const friendRows = ids.length ? await db.select().from(users).where(inArray(users.id, ids)) : [];
   friendRows.sort((a, b) => Number(b.isOnline) - Number(a.isOnline) || a.username.localeCompare(b.username));
-  const all = await db.select().from(games).orderBy(desc(games.trendScore));
+  const all = await db.select().from(games).where(eq(games.published, true)).orderBy(desc(games.trendScore));
   const featured = all.find((g) => g.isFeatured) ?? all[0];
   const [{ count }] = await db
     .select({ count: sql<number>`count(*)::int` })
@@ -328,9 +328,9 @@ route("GET", "/home", async (req) => {
 
 route("GET", "/charts", async (req) => {
   await requireUser(req);
-  const all = (await db.select().from(games)).map(gameDto);
+  const all = (await db.select().from(games).where(eq(games.published, true))).map(gameDto);
   const by = (fn: (g: ReturnType<typeof gameDto>) => number) => [...all].sort((a, b) => fn(b) - fn(a)).slice(0, 10);
-  const trendMap = new Map((await db.select({ id: games.id, t: games.trendScore }).from(games)).map((r) => [r.id, r.t]));
+  const trendMap = new Map((await db.select({ id: games.id, t: games.trendScore }).from(games).where(eq(games.published, true))).map((r) => [r.id, r.t]));
   return json({
     trending: by((g) => trendMap.get(g.id) ?? 0),
     topRated: by((g) => g.rating * 1000 + g.likes / 1000),
@@ -342,8 +342,8 @@ route("GET", "/games", async (req, _p, url) => {
   await requireUser(req);
   const q = (url.searchParams.get("q") || "").trim();
   const rows = q
-    ? await db.select().from(games).where(or(ilike(games.title, `%${q}%`), ilike(games.genre, `%${q}%`), ilike(games.creator, `%${q}%`))).orderBy(desc(games.playing)).limit(30)
-    : await db.select().from(games).orderBy(desc(games.playing));
+    ? await db.select().from(games).where(and(eq(games.published, true), or(ilike(games.title, `%${q}%`), ilike(games.genre, `%${q}%`), ilike(games.creator, `%${q}%`)))).orderBy(desc(games.playing)).limit(30)
+    : await db.select().from(games).where(eq(games.published, true)).orderBy(desc(games.playing));
   return json({ games: rows.map(gameDto) });
 });
 
@@ -351,7 +351,7 @@ route("GET", "/games/:id", async (req, p) => {
   const me = await requireUser(req);
   const id = Number(p.id);
   const [g] = await db.select().from(games).where(eq(games.id, id)).limit(1);
-  if (!g) throw new HttpError(404, "Game not found.");
+  if (!g || (!g.published && g.ownerId !== me.id)) throw new HttpError(404, "Game not found.");
   const commentRows = await db
     .select({ r: ratings, u: users })
     .from(ratings)
@@ -407,7 +407,7 @@ route("POST", "/games/:id/play", async (req, p) => {
   const id = Number(p.id);
   const b = await body(req);
   const [game] = await db.select().from(games).where(eq(games.id, id)).limit(1);
-  if (!game) throw new HttpError(404, "Game not found.");
+  if (!game || (!game.published && game.ownerId !== me.id)) throw new HttpError(404, "Game not found.");
   const friends = new Set(await friendIds(me.id));
   const friendId = Number(b.friendId);
   // Join a specific server (Servers list), a friend's server, or the best open one.
@@ -437,7 +437,7 @@ route("POST", "/games/:id/play", async (req, p) => {
         .where(eq(games.id, id))
         .returning();
   await db.update(users).set({ isOnline: true, currentGameId: id }).where(eq(users.id, me.id));
-  return json({ game: gameDto(g), server: { id: server.id, count: server.count, max: server.max } });
+  return json({ game: gameDto(g), server: { id: server.id, count: server.count, max: server.max }, world: g.world ? JSON.parse(g.world) : null });
 });
 
 route("POST", "/servers/leave", async (req) => {
@@ -480,6 +480,122 @@ route("GET", "/games/:id/servers", async (req, p) => {
     friendsServers: all.filter((r) => r.hasFriend),
     servers: all.filter((r) => !r.hasFriend),
   });
+});
+
+
+// ---------------------------------------------------------------- Rokori Studio (make your own games)
+const PART_TYPES = ["solid", "lava", "bounce", "spawn", "checkpoint", "coin", "finish"] as const;
+const MAX_PARTS = 300;
+const num = (v: unknown, lo: number, hi: number, d = 0) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n * 100) / 100)) : d;
+};
+/** Only ever store a clean, bounded world: known part types, numbers in range, #rrggbb colors. */
+function cleanWorld(raw: unknown) {
+  const w = (raw && typeof raw === "object" ? raw : {}) as { parts?: unknown };
+  const parts = (Array.isArray(w.parts) ? w.parts : []).slice(0, MAX_PARTS).flatMap((r) => {
+    const p = (r ?? {}) as Record<string, unknown>;
+    if (!PART_TYPES.includes(p.t as never)) return [];
+    return [{
+      t: p.t as string,
+      x: num(p.x, -500, 500), y: num(p.y, -200, 500), z: num(p.z, -500, 500),
+      w: num(p.w, 0.5, 200, 4), h: num(p.h, 0.2, 200, 1), d: num(p.d, 0.5, 200, 4),
+      c: typeof p.c === "string" && /^#[0-9a-fA-F]{6}$/.test(p.c) ? p.c : "#9aa0a6",
+    }];
+  });
+  return { v: 1, parts };
+}
+const DEFAULT_WORLD = {
+  v: 1,
+  parts: [
+    { t: "solid", x: 0, y: -1, z: 0, w: 80, h: 2, d: 80, c: "#5fae5f" },
+    { t: "spawn", x: 0, y: 0.25, z: 0, w: 4, h: 0.5, d: 4, c: "#335FFF" },
+  ],
+};
+const thumbFor = (title: string) => {
+  const hue = [...title].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 17);
+  const letter = (title.trim()[0] ?? "R").toUpperCase().replace(/[<>&"']/g, "R");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="hsl(${hue},60%,40%)"/><rect y="200" width="300" height="100" fill="hsl(${hue},55%,28%)"/><text x="150" y="175" font-size="150" font-family="sans-serif" font-weight="800" fill="#fff" text-anchor="middle">${letter}</text></svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+};
+const myGame = async (me: User, id: number) => {
+  const [g] = await db.select().from(games).where(and(eq(games.id, id), eq(games.ownerId, me.id))).limit(1);
+  if (!g) throw new HttpError(404, "Game not found.");
+  return g;
+};
+const studioDto = (g: Game) => ({
+  id: g.id, title: g.title, description: g.description, published: g.published, serverSize: g.serverSize,
+  thumbnailUrl: g.thumbnailUrl, visits: g.visits, parts: g.world ? (JSON.parse(g.world).parts?.length ?? 0) : 0,
+});
+
+route("GET", "/studio/games", async (req) => {
+  const me = await requireUser(req);
+  const rows = await db.select().from(games).where(eq(games.ownerId, me.id)).orderBy(desc(games.id));
+  return json({ games: rows.map(studioDto) });
+});
+
+route("POST", "/studio/games", async (req) => {
+  const me = await requireUser(req);
+  const b = await body(req);
+  const title = String(b.title ?? "").trim().slice(0, 40);
+  if (title.length < 3) throw new HttpError(400, "Give your game a name (at least 3 characters).");
+  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(games).where(eq(games.ownerId, me.id));
+  if (n >= 20) throw new HttpError(400, "You can have up to 20 games. Delete one to make a new one.");
+  const [g] = await db
+    .insert(games)
+    .values({ title, creator: me.username, genre: "Creator", description: "Made in Rokori Studio.", thumbnailUrl: thumbFor(title), published: false, ownerId: me.id, world: JSON.stringify(DEFAULT_WORLD), isFeatured: false })
+    .returning();
+  return json({ game: studioDto(g) });
+});
+
+route("GET", "/studio/games/:id", async (req, p) => {
+  const me = await requireUser(req);
+  const g = await myGame(me, Number(p.id));
+  return json({ game: studioDto(g), world: g.world ? JSON.parse(g.world) : DEFAULT_WORLD });
+});
+
+route("PUT", "/studio/games/:id", async (req, p) => {
+  const me = await requireUser(req);
+  const g = await myGame(me, Number(p.id));
+  const b = await body(req);
+  const set: Partial<typeof games.$inferInsert> = {};
+  if (typeof b.title === "string") {
+    const t = b.title.trim().slice(0, 40);
+    if (t.length < 3) throw new HttpError(400, "Give your game a name (at least 3 characters).");
+    set.title = t;
+    if (t !== g.title) set.thumbnailUrl = thumbFor(t);
+  }
+  if (typeof b.description === "string") set.description = b.description.trim().slice(0, 600) || "Made in Rokori Studio.";
+  if (b.serverSize !== undefined) set.serverSize = Math.round(num(b.serverSize, 1, 12, g.serverSize));
+  if (b.world !== undefined) {
+    const w = JSON.stringify(cleanWorld(b.world));
+    if (w.length > 120_000) throw new HttpError(400, "This world is too big.");
+    set.world = w;
+  }
+  if (!Object.keys(set).length) return json({ game: studioDto(g) });
+  const [u] = await db.update(games).set(set).where(eq(games.id, g.id)).returning();
+  return json({ game: studioDto(u) });
+});
+
+route("POST", "/studio/games/:id/publish", async (req, p) => {
+  const me = await requireUser(req);
+  const g = await myGame(me, Number(p.id));
+  const b = await body(req);
+  const publish = !!b.published;
+  if (publish) {
+    const parts = (g.world ? JSON.parse(g.world).parts : []) as { t: string }[];
+    if (!parts.some((x) => x.t === "spawn")) throw new HttpError(400, "Add a Spawn pad before publishing so players know where to start.");
+    if (parts.length < 2) throw new HttpError(400, "Build something first, your world is empty.");
+  }
+  const [u] = await db.update(games).set({ published: publish, isFeatured: false }).where(eq(games.id, g.id)).returning();
+  return json({ game: studioDto(u) });
+});
+
+route("DELETE", "/studio/games/:id", async (req, p) => {
+  const me = await requireUser(req);
+  const g = await myGame(me, Number(p.id));
+  await db.delete(games).where(eq(games.id, g.id));
+  return json({ ok: true });
 });
 
 // Small blue dots: unread chats, pending friend requests, unread notifications.
@@ -756,7 +872,7 @@ export default async (req: Request) => {
 const corsHeaders = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "authorization, content-type",
-  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS",
 };
 function withCors(res: Response) {
   for (const [k, v] of Object.entries(corsHeaders)) res.headers.set(k, v);
