@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Verified } from "../Verified";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
@@ -69,7 +70,7 @@ export function FriendsRow({ friends }: { friends: Friend[] }) {
             <Image source={f.avatarUrl ? { uri: f.avatarUrl } : undefined} style={s.avatar} contentFit="cover" />
             {f.isOnline ? <View style={s.online} /> : null}
           </View>
-          <Text style={s.friendName} numberOfLines={1}>{f.username}</Text>
+          <Text style={s.friendName} numberOfLines={1}>{f.username} <Verified on={(f as { verified?: boolean }).verified} size={12} /></Text>
           <Text style={s.friendGame} numberOfLines={1}>{f.currentGame?.title ?? " "}</Text>
         </Pressable>
       ))}

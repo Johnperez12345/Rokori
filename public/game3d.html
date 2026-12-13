@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="icon.png">
 <title>Rokori 3D</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,sans-serif}
@@ -37,6 +38,12 @@
   #chat{width:min(300px,80vw)}#ct{display:flex}#ct button{flex:1;background:none;border-radius:0;border-bottom:2px solid #555;padding:8px}#ct .on{border-color:#fff}
   #log{height:90px;overflow:auto;font-size:14px;padding:8px 2px}#log p{margin:4px 0}
   #say{border:0;border-radius:18px;padding:10px 14px;background:#111;color:#fff;font:15px system-ui;user-select:text;-webkit-user-select:text}
+  #dd{max-height:calc(100% - 90px);overflow:auto}#dd button{display:flex;gap:12px;align-items:center;flex:none}
+  #wheel{display:none;position:fixed;left:50%;top:50%;width:260px;height:260px;margin:-130px;border-radius:50%;background:rgba(18,18,20,.85);z-index:4;color:#fff}
+  #wheel span{position:absolute;left:80px;top:80px;width:100px;height:100px;border-radius:50%;background:#111;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px}
+  #wheel button{position:absolute;width:50px;height:50px;padding:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  #wheel small{font-size:9px;white-space:nowrap}
+  #board{display:none;position:fixed;right:12px;top:calc(62px + env(safe-area-inset-top));background:rgba(25,27,29,.88);color:#fff;border-radius:10px;padding:12px;font-size:14px}
 </style>
 </head>
 <body>
@@ -79,10 +86,11 @@ function faceTexture(){
   return new THREE.CanvasTexture(c);
 }
 var FACE=faceTexture();
-function tag(text){
+function tag(text,ok){
   var c=document.createElement('canvas');c.width=256;c.height=64;var g=c.getContext('2d');
   g.font='700 34px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
   g.lineWidth=6;g.strokeStyle='rgba(0,0,0,.8)';g.strokeText(text,128,34);g.fillStyle='#fff';g.fillText(text,128,34);
+  if(ok){var x=Math.min(236,128+g.measureText(text).width/2+22);g.fillStyle='#335FFF';g.beginPath();g.arc(x,32,15,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=4;g.beginPath();g.moveTo(x-7,32);g.lineTo(x-2,38);g.lineTo(x+8,26);g.stroke();}
   var s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true}));
   s.scale.set(5,1.25,1);return s;
 }
@@ -95,7 +103,7 @@ function makeAvatar(name,c){
   var torso=box(2,2,1,m.shirt,0,3,0);
   box(1.3,1.3,1.3,[m.skin,m.skin,m.skin,m.skin,m.face,m.skin],0,4.65,0);
   var av={torso:torso,group:g,mats:m,legL:limb(m.pants,-0.5,2),legR:limb(m.pants,0.5,2),armL:limb(m.shirt,-1.5,4),armR:limb(m.shirt,1.5,4)};
-  var t=tag(name);t.position.y=6.6;g.add(t);av.tag=t;
+  var t=tag(name,name===NAME&&q.get('verified')==='1');t.position.y=6.6;g.add(t);av.tag=t;
   return av;
 }
 function paint(av,c){av.mats.skin.color.set(c.skin);av.mats.face.color.set(c.skin);av.mats.shirt.color.set(c.shirt);av.mats.pants.color.set(c.pants);}
@@ -145,6 +153,21 @@ function dress(c){
 colors.items=q.get('items')||'';colors.gender=q.get('gender')||'m';dress(colors);
 window.setColors=function(c){colors=c;paint(me,c);dress(c);if(PREVIEW&&headshot)headshot();};
 var headshot=null;
+var emote='';
+function pose(now,moving){
+  var t=now/1000,g=me.group,L=me.armL.rotation,R=me.armR.rotation,a=me.legL.rotation,b=me.legR.rotation,s=Math.sin(t*6);
+  g.rotation.x=g.rotation.z=L.z=R.z=a.z=b.z=0;
+  if(moving){emote='';g.position.y+=Math.abs(Math.sin(walkT))*.12;g.rotation.x=grounded?.07:0;if(!grounded&&vel.y<=0){L.z=-1.3;R.z=1.3;a.x=.3;b.x=-.3;}return;}
+  if(!emote){R.z=.04+Math.sin(t*2)*.03;L.z=-R.z;return;}
+  if(emote==='wave')R.z=2.6+Math.sin(t*8)*.35;
+  if(emote==='point')R.x=-1.57;
+  if(emote==='cheer'){L.z=-2.7;R.z=2.7;g.position.y+=Math.abs(Math.sin(t*7))*.6;}
+  if(emote==='dance'){R.z=1.5+s;L.z=-1.5+s;b.z=Math.max(0,s)*.4;a.z=Math.min(0,s)*.4;g.rotation.z=s*.1;}
+  if(emote==='robot'){L.x=s>0?-1.57:0;R.x=s>0?0:-1.57;g.rotation.y+=Math.sin(t*3)*.6;}
+  if(emote==='laugh'){g.rotation.x=-.15+Math.sin(t*14)*.07;L.z=-.6;R.z=.6;}
+  if(emote==='sit'){a.x=b.x=-1.57;L.x=R.x=-.5;g.position.y-=1.5;}
+  if(emote==='spin'){g.rotation.y+=t*8;L.z=-1.57;R.z=1.57;}
+}
 function extraAnim(now){
   if(has.anim)me.group.position.y+=0.25+Math.sin(now/300)*0.25;
   if(has.emote&&PREVIEW)me.armR.rotation.z=2.5+Math.sin(now/150)*0.4;else me.armR.rotation.z=0;
@@ -253,10 +276,11 @@ if(!PREVIEW){
     Settings:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="4 2.3"/>',
     Report:'<path d="M5 21V4h13l-3 4.5 3 4.5H5"/>',Help:'<circle cx="12" cy="12" r="9"/><path d="M9 9c1-4 8-2 3 2v3M12 18h0"/>'};
   $('jump').innerHTML=svg('<path fill="currentColor" stroke="none" d="M12 3l9 10h-5v7H8v-7H3z"/>');
-  btn.innerHTML=svg('<path d="M7 3l14 4-4 14-14-4zM11 10l4 1-1 4-4-1z"/>');
+  btn.innerHTML='<b style="font-size:22px">R</b>';
   var CHAT=q.get('chat')!=='0';
   var pill=el('<div id="pill"><button id="dm" aria-label="More"></button><button id="cb" aria-label="Chat"></button></div>');
-  var dd=el('<div id="dd" class="panel">'+(CHAT?'<button data-go="nav:/chat">Friends chat</button>':'')+'<button data-go="nav:/avatar">Avatar shop</button><button data-go="nav:/rokur">Rokur</button><button data-go="respawn">Respawn</button></div>');
+  var DD=[[CHAT?'nav:/chat':'','Friends chat','<path d="M4 4h16v12h-9l-5 4v-4H4z"/>'],['nav:/rokur','Shop','<path d="M5 8h14l-1 13H6zM9 8a3 4 0 016 0"/>'],['nav:/avatar','Switch avatar','<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6 18c2-5 10-5 12 0"/>'],['report','Report','<path d="M5 21V4h13l-3 4.5 3 4.5H5"/>'],['lead','Leaderboard','<path d="M7 4h10v5a5 5 0 01-10 0zM12 14v6M8 20h8M7 6H4c0 4 3 4 3 4M17 6h3c0 4-3 4-3 4"/>'],['emotes','Emotes','<circle cx="12" cy="12" r="9"/><path d="M8 14q4 4 8 0M9 9h0M15 9h0"/>'],['respawn','Respawn','<circle cx="12" cy="4" r="2"/><path d="M6 9h12M12 9v6l-4 6M12 15l4 6"/>']];
+  var dd=el('<div id="dd" class="panel">'+DD.filter(function(x){return x[0];}).map(function(x){return '<button data-go="'+x[0]+'">'+svg(x[2])+x[1]+'</button>';}).join('')+'</div>');
   var chat=el('<div id="chat" class="panel"><div id="ct"><button class="on">Here</button><button data-go="nav:/chat">Friends</button></div><div id="log">\uD83D\uDC4B Say hi! Only you can see this chat for now.</div><input id="say" maxlength="100" placeholder="Tap here to chat" enterkeyhint="send" autocomplete="off"></div>');
   [pill,dd,chat].forEach(function(n){document.body.appendChild(n);n.addEventListener('pointerdown',function(e){e.stopPropagation();});});
   $('dm').innerHTML=svg('<path d="M4 7h16M4 12h16M4 17h16"/>');
@@ -264,7 +288,19 @@ if(!PREVIEW){
   if(!CHAT)$('cb').style.display='none';
   var toggle=function(n){var v=n.style.display!=='flex';dd.style.display=chat.style.display='none';if(v)n.style.display='flex';};
   $('dm').onclick=function(){toggle(dd);};$('cb').onclick=function(){toggle(chat);};
-  dd.onclick=chat.onclick=function(e){var go=e.target.dataset.go;if(!go)return;dd.style.display='none';if(go==='respawn')respawn();else send(go);};
+  dd.onclick=chat.onclick=function(e){var go=e.target.dataset.go;if(!go)return;dd.style.display='none';if(go==='respawn')respawn();
+    else if(go==='report'){tab='Report';show(true);}
+    else if(go==='emotes')wheel.style.display='block';
+    else if(go==='lead'){board.textContent='Leaderboard \u2014 '+NAME+': '+coinCount+' coins';board.style.display=board.style.display==='block'?'none':'block';}
+    else send(go);};
+  /* emote wheel: stick figure paths */
+  var EM=[['wave','Wave','M12 8v7l-3 6M12 15l3 6M12 10l-4 4M12 10l5-6'],['point','Point','M12 8v7l-3 6M12 15l3 6M12 10l-3 5M12 10h8'],['cheer','Cheer','M12 8v7l-3 6M12 15l3 6M12 10L7 4M12 10l5-6'],['dance','Dance','M12 8v7l-5 4M12 15l4 6M12 10L6 8M12 10l5 5'],['robot','Robot','M12 8v7l-3 6M12 15l3 6M12 10H7V5M12 10h5v5'],['laugh','Laugh','M11 8l2 7-4 6M13 15l3 6M12 10l-5 2M12 10l5 2'],['sit','Sit','M10 8v8h7v5M10 11l6 2'],['spin','Spin','M12 8v7l-3 6M12 15l3 6M4 10h16']];
+  var wheel=el('<div id="wheel"><span>Select an Emote</span></div>');document.body.appendChild(wheel);
+  EM.forEach(function(m,i){var a=i*Math.PI/4-Math.PI/2,b=el('<button aria-label="'+m[1]+'" title="'+m[1]+'">'+svg('<circle cx="12" cy="5" r="2.5"/><path d="'+m[2]+'"/>')+'<small>'+(i+1)+' '+m[1]+'</small></button>');
+    b.style.left=(105+Math.cos(a)*100)+'px';b.style.top=(105+Math.sin(a)*100)+'px';b.onclick=function(){emote=m[0];wheel.style.display='none';};wheel.appendChild(b);});
+  wheel.addEventListener('pointerdown',function(e){e.stopPropagation();});
+  wheel.firstChild.onclick=function(){wheel.style.display='none';};
+  var board=el('<div id="board"></div>');document.body.appendChild(board);
   var bubble=null,timer;
   var say=$('say');
   say.addEventListener('keyup',function(e){e.stopPropagation();});
@@ -344,7 +380,7 @@ function frame(now){
   if(amt>0.05)faceAng=lerpAng(faceAng,Math.atan2(mx,mz),Math.min(1,dt*14));
   walkT+=dt*12*Math.max(amt,0.01);
   me.group.position.copy(pos);me.group.rotation.y=faceAng;
-  animate(me,walkT,grounded?amt:0.3,!grounded&&vel.y>0);extraAnim(now);
+  animate(me,walkT,grounded?amt:0.3,!grounded&&vel.y>0);extraAnim(now);pose(now,amt>.05||!grounded);
   if(pos.y<-10)respawn();
   cps.forEach(function(c){if(Math.abs(pos.x-c.x)<4&&Math.abs(pos.z-c.z)<4&&Math.abs(pos.y-c.y)<2&&spawn.distanceTo(c)>0.1){spawn.copy(c);toast('Checkpoint!');}});
   coins.forEach(function(c){if(c.got)return;c.g.rotation.y+=dt*3;

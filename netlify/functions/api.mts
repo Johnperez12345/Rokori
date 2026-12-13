@@ -47,7 +47,11 @@ const gameDto = (g: Game) => ({
   isFeatured: g.isFeatured,
 });
 
+const isVerified = (u: User) =>
+  (process.env.VERIFIED_USERS ?? "").toLowerCase().split(",").map((x) => x.trim()).includes(u.usernameLower);
+
 const meDto = (u: User) => ({
+  verified: isVerified(u),
   id: u.id,
   username: u.username,
   avatarUrl: u.avatarUrl,
@@ -66,6 +70,7 @@ async function userDtos(list: User[]) {
     const g = u.isOnline && u.currentGameId ? byId.get(u.currentGameId) : undefined;
     return {
       id: u.id,
+      verified: isVerified(u),
       username: u.username,
       avatarUrl: u.avatarUrl,
       isOnline: u.isOnline,

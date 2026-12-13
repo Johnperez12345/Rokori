@@ -18,10 +18,10 @@ export async function loadColors(): Promise<AvatarColors> {
 export const saveColors = (c: AvatarColors) => AsyncStorage.setItem(KEY, JSON.stringify(c)).catch(() => {});
 
 export const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? "";
-export function worldUrl(mode: "play" | "preview", c: AvatarColors, name: string, title = "", chat = true) {
-  const qs = new URLSearchParams({ mode, name, title, chat: chat ? "1" : "0", items: c.items ?? "", gender: c.gender ?? "m", skin: c.skin, shirt: c.shirt, pants: c.pants });
+export function worldUrl(mode: "play" | "preview", c: AvatarColors, name: string, title = "", chat = true, verified = false) {
+  const qs = new URLSearchParams({ mode, name, title, verified: verified ? "1" : "0", chat: chat ? "1" : "0", items: c.items ?? "", gender: c.gender ?? "m", skin: c.skin, shirt: c.shirt, pants: c.pants });
   return `${API_BASE}/game3d.html?${qs.toString()}`;
 }
 
-export type Game3DProps = { mode: "play" | "preview"; colors: AvatarColors; name: string; title?: string; chat?: boolean; onMessage?: (m: string) => void };
+export type Game3DProps = { mode: "play" | "preview"; colors: AvatarColors; name: string; title?: string; chat?: boolean; verified?: boolean; onMessage?: (m: string) => void };
 export type Game3DHandle = { setColors: (c: AvatarColors) => void };

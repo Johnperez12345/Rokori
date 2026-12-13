@@ -42,6 +42,7 @@ export type Me = {
   age: number;
   chatEnabled: boolean;
   coins: number;
+  verified?: boolean;
 };
 export type Friend = {
   id: number;

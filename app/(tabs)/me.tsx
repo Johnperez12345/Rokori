@@ -7,6 +7,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../src/auth";
 import { colors } from "../../src/theme";
 
+import { Verified } from "../../src/Verified";
+
 export default function Me() {
   const { user, logout } = useAuth();
   const router = useRouter();
@@ -22,7 +24,7 @@ export default function Me() {
       <ScrollView contentContainerStyle={{ padding: 24 }}>
         <View style={{ alignItems: "center", marginTop: 12, marginBottom: 28 }}>
           <Image source={user?.avatarUrl ? { uri: user.avatarUrl } : undefined} style={{ width: 110, height: 110, borderRadius: 55, backgroundColor: colors.card }} />
-          <Text style={{ color: "#fff", fontSize: 24, fontWeight: "800", marginTop: 14 }}>{user?.username}</Text>
+          <Text style={{ color: "#fff", fontSize: 24, fontWeight: "800", marginTop: 14 }}>{user?.username} <Verified on={user?.verified} size={22} /></Text>
           <Text style={{ color: colors.muted, marginTop: 4 }}>{user?.coins ?? 0} Rokur</Text>
         </View>
         <Row icon="shirt-outline" label="Avatar" onPress={() => router.push("/avatar")} />

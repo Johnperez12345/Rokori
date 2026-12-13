@@ -10,6 +10,8 @@ import { Header } from "../../src/Header";
 import { colors } from "../../src/theme";
 import { Button } from "../../src/ui";
 
+import { Verified } from "../../src/Verified";
+
 type Profile = { user: Friend; avatar: AvatarColors | null; friends: number; prices: Record<string, number> };
 const NAMES: Record<string, string> = { hair: "Brown Hair", head: "Neck Ring", build: "Tall", top: "Black Jacket", bottom: "Denim Shorts", outerwear: "Red Coat", shoes: "White Sneakers", shirtc: "Teal Shirt", pantsc: "Olive Pants", tshirt: "Gold Logo", hat: "Red Cap", face: "Shades", neck: "Scarf", back: "Backpack", waist: "Gold Belt", shoulder: "Purple Buddy", front: "Badge", gear: "Sword", background: "Purple Night", anim: "Float", emote: "Wave", makeup: "Blush" };
 
@@ -33,7 +35,7 @@ export default function UserProfile() {
           <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
             <Image source={{ uri: u.avatarUrl ?? undefined }} style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: colors.card }} />
             <View>
-              <Text style={{ color: "#fff", fontSize: 20, fontWeight: "800" }}>{u.username}</Text>
+              <Text style={{ color: "#fff", fontSize: 20, fontWeight: "800" }}>{u.username} <Verified on={(u as { verified?: boolean }).verified} size={19} /></Text>
               <Text style={{ color: colors.muted }}>@{u.username.toLowerCase()} · {d.friends} Friends</Text>
             </View>
           </View>
