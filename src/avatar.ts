@@ -1,0 +1,27 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+export type AvatarColors = { skin: string; shirt: string; pants: string };
+export const DEFAULT_COLORS: AvatarColors = { skin: "#f5cd9a", shirt: "#335FFF", pants: "#2b2d33" };
+export const SKINS = ["#f5cd9a", "#e0ac69", "#c68642", "#8d5524", "#ffdbac", "#9bb7ff"];
+export const SHIRTS = ["#335FFF", "#e6563c", "#2dbe6c", "#b23ce6", "#e6c63c", "#ffffff", "#111111", "#ff7ab8"];
+export const PANTS = ["#2b2d33", "#1c3d7a", "#444444", "#7a4a2b", "#2e8b3d", "#ffffff", "#8a1c1c", "#6a3fb5"];
+
+const KEY = "avatar_colors";
+export async function loadColors(): Promise<AvatarColors> {
+  try {
+    const raw = await AsyncStorage.getItem(KEY);
+    return raw ? { ...DEFAULT_COLORS, ...JSON.parse(raw) } : DEFAULT_COLORS;
+  } catch {
+    return DEFAULT_COLORS;
+  }
+}
+export const saveColors = (c: AvatarColors) => AsyncStorage.setItem(KEY, JSON.stringify(c)).catch(() => {});
+
+export const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? "";
+export function worldUrl(mode: "play" | "preview", c: AvatarColors, name: string, title = "") {
+  const qs = new URLSearchParams({ mode, name, title, skin: c.skin, shirt: c.shirt, pants: c.pants });
+  return `${API_BASE}/game3d.html?${qs.toString()}`;
+}
+
+export type Game3DProps = { mode: "play" | "preview"; colors: AvatarColors; name: string; title?: string };
+export type Game3DHandle = { setColors: (c: AvatarColors) => void };

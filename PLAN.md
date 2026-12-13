@@ -10,5 +10,8 @@ An original game-platform mobile app (Expo + React Native + TypeScript, also exp
 5. [x] App shell: `app/` routes, theme tokens, APP_NAME constant, original Rokori logo, API client with persisted session (AsyncStorage)
 6. [x] Auth screens: Welcome, Sign Up (Month/Day/Year, live username check, password rules, eye toggle), Log In, Account Recovery
 7. [x] Home: TopBar, tab row (For you / Charts / Plus + New chip), friends row, featured card, 2-column GameCard grid, BottomTabs
-8. [ ] Other screens: side drawer, Search, Charts, Game detail, Notifications, Chat list + thread, Me tab, Add Friends
+8. [x] Other screens: side drawer, Search, Charts, Game detail, Notifications, Chat list + thread, Me tab, Add Friends
 9. [ ] Polish: skeleton loaders, pull to refresh, transitions, safe areas
+
+10. [x] 3D world: `public/game3d.html` (three.js obby + plaza, joystick/jump, bots) shown in WebView (native) or iframe (web); 3D avatar editor (colors saved on device)
+11. [ ] Real multiplayer, Moments feed, Communities/Trades/Plus/Gift Cards, avatar items shop

@@ -1,0 +1,15 @@
+import React, { createElement, forwardRef, useImperativeHandle, useRef, useState } from "react";
+import { View } from "react-native";
+import { Game3DHandle, Game3DProps, worldUrl } from "./avatar";
+
+// Web: same 3D page in an iframe.
+export const Game3D = forwardRef<Game3DHandle, Game3DProps>(function Game3D(p, ref) {
+  const frame = useRef<{ contentWindow?: { setColors?: (c: unknown) => void } } | null>(null);
+  const [url] = useState(() => worldUrl(p.mode, p.colors, p.name, p.title));
+  useImperativeHandle(ref, () => ({ setColors: (c) => frame.current?.contentWindow?.setColors?.(c) }));
+  return (
+    <View style={{ flex: 1 }}>
+      {createElement("iframe", { ref: frame, src: url, style: { border: 0, width: "100%", height: "100%" }, allow: "fullscreen" })}
+    </View>
+  );
+});

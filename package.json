@@ -35,7 +35,8 @@
     "react-native-screens": "~4.31.0",
     "react-native-web": "^0.21.4",
     "pg": "^8.13.1",
-    "tsx": "^4.19.2"
+    "tsx": "^4.19.2",
+    "react-native-webview": "*"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",

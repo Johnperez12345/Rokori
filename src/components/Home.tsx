@@ -1,31 +1,36 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
+import { useRouter } from "expo-router";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Friend, Game } from "../api";
 import { APP_NAME, colors } from "../theme";
 
-export function TopBar({ unread }: { unread: number }) {
+export function TopBar(p: { unread: number; onMenu: () => void; onSearch: () => void; onBell: () => void; onCoins: () => void }) {
   return (
     <View style={s.top}>
       <View style={s.row}>
-        <View>
+        <Pressable onPress={p.onMenu} hitSlop={10}>
           <Ionicons name="menu" size={34} color="#fff" />
           <View style={s.menuDot} />
-        </View>
+        </Pressable>
         <Text style={s.logo}>{APP_NAME.toUpperCase()}</Text>
       </View>
       <View style={[s.row, { gap: 22 }]}>
-        <Ionicons name="search" size={28} color="#fff" />
-        <MaterialCommunityIcons name="hexagon-outline" size={30} color="#fff" />
-        <View>
+        <Pressable onPress={p.onSearch} hitSlop={10}>
+          <Ionicons name="search" size={28} color="#fff" />
+        </Pressable>
+        <Pressable onPress={p.onCoins} hitSlop={10}>
+          <MaterialCommunityIcons name="hexagon-outline" size={30} color="#fff" />
+        </Pressable>
+        <Pressable onPress={p.onBell} hitSlop={10}>
           <Ionicons name="notifications-outline" size={28} color="#fff" />
-          {unread > 0 ? (
+          {p.unread > 0 ? (
             <View style={s.badge}>
-              <Text style={s.badgeText}>{unread > 99 ? "99+" : unread}</Text>
+              <Text style={s.badgeText}>{p.unread > 99 ? "99+" : p.unread}</Text>
             </View>
           ) : null}
-        </View>
+        </Pressable>
       </View>
     </View>
   );
@@ -47,31 +52,33 @@ export function TabRow({ active, onChange }: { active: string; onChange: (t: str
 }
 
 export function FriendsRow({ friends }: { friends: Friend[] }) {
+  const router = useRouter();
   return (
     <View style={s.friends}>
-      <View style={s.friend}>
+      <Pressable style={s.friend} onPress={() => router.push("/friends")}>
         <View style={[s.avatar, { backgroundColor: colors.card, alignItems: "center", justifyContent: "center" }]}>
           <Ionicons name="person-add-outline" size={30} color="#fff" />
         </View>
         <Text style={s.friendName}>Add friends</Text>
-      </View>
+      </Pressable>
       {friends.map((f) => (
-        <View key={f.id} style={s.friend}>
+        <Pressable key={f.id} style={s.friend} onPress={() => router.push(`/thread/${f.id}`)}>
           <View>
             <Image source={f.avatarUrl ? { uri: f.avatarUrl } : undefined} style={s.avatar} contentFit="cover" />
             {f.isOnline ? <View style={s.online} /> : null}
           </View>
           <Text style={s.friendName} numberOfLines={1}>{f.username}</Text>
           <Text style={s.friendGame} numberOfLines={1}>{f.currentGame?.title ?? " "}</Text>
-        </View>
+        </Pressable>
       ))}
     </View>
   );
 }
 
 export function GameCard({ game, featured }: { game: Game; featured?: boolean }) {
+  const router = useRouter();
   return (
-    <View style={{ flex: 1 }}>
+    <Pressable style={{ flex: 1 }} onPress={() => router.push(`/game/${game.id}`)}>
       <Image
         source={{ uri: game.thumbnailUrl }}
         style={{ width: "100%", aspectRatio: featured ? 16 / 9 : 1.78, borderRadius: 16, backgroundColor: colors.card }}
@@ -82,7 +89,21 @@ export function GameCard({ game, featured }: { game: Game; featured?: boolean })
         <Ionicons name="thumbs-up" size={18} color={colors.muted} />
         <Text style={{ color: colors.muted, fontSize: 16, marginLeft: 6 }}>{game.rating}% Rating</Text>
       </View>
-    </View>
+    </Pressable>
+  );
+}
+
+export function ChartRow({ game, rank }: { game: Game; rank: number }) {
+  const router = useRouter();
+  return (
+    <Pressable style={[s.row, { paddingVertical: 8 }]} onPress={() => router.push(`/game/${game.id}`)}>
+      <Text style={{ color: colors.muted, fontSize: 18, fontWeight: "800", width: 32 }}>{rank}</Text>
+      <Image source={{ uri: game.thumbnailUrl }} style={{ width: 96, height: 54, borderRadius: 10, backgroundColor: colors.card }} contentFit="cover" />
+      <View style={{ flex: 1, marginLeft: 12 }}>
+        <Text style={{ color: "#fff", fontSize: 16, fontWeight: "700" }} numberOfLines={1}>{game.title}</Text>
+        <Text style={{ color: colors.muted, fontSize: 13, marginTop: 2 }}>{game.rating}% Rating · {game.playing.toLocaleString()} playing</Text>
+      </View>
+    </Pressable>
   );
 }
 

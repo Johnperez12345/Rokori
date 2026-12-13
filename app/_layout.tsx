@@ -18,6 +18,15 @@ function Root() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Protected guard={!!user}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="game/[id]" />
+        <Stack.Screen name="play/[id]" options={{ animation: "fade", gestureEnabled: false }} />
+        <Stack.Screen name="search" />
+        <Stack.Screen name="notifications" />
+        <Stack.Screen name="friends" />
+        <Stack.Screen name="thread/[userId]" />
+        <Stack.Screen name="avatar" />
+        <Stack.Screen name="settings" />
+        <Stack.Screen name="soon" />
       </Stack.Protected>
       <Stack.Protected guard={!user}>
         <Stack.Screen name="(auth)" />
