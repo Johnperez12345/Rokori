@@ -17,3 +17,8 @@ See **PLAN.md** for milestone status — continue from the first unchecked item.
 - Seed accounts (`is_seed`) cannot log in; they auto-accept friend requests and send canned chat replies.
 - New signups are onboarded with 10 friends, a pending request, notifications and chats. Under-13 accounts get `chat_enabled = false`.
 - Currency is "Kori" (`users.coins`).
+
+- `src/Tap.tsx` — drop-in `Pressable` with a press animation; import it instead of react-native's Pressable (`noAnim` for backdrops).
+- `src/GameChat.tsx` — friends chat panel drawn over the game (WebView page sends `nav:/chat`, `app/play/[id].tsx` opens it instead of navigating away).
+- `src/orientation.ts` (web no-op) / `src/orientation.native.ts` — landscape lock while playing; `expo-screen-orientation` is installed by the GitHub Action, not listed in package.json.
+- Web (browser) never joins a server: `app/play/[id].tsx` shows the "Install Rokori to play" screen (`APK_URL` in `src/config.ts`).

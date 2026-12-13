@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Platform, Text, TextInput, View } from "react-native";
+import { Pressable } from "../../src/Tap";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, Friend } from "../../src/api";
 import { useBadges } from "../../src/badges";

@@ -4,7 +4,8 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import React from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, StyleSheet, Text, View } from "react-native";
+import { Pressable } from "../Tap";
 import { Friend, Game } from "../api";
 import { cap, useBadges } from "../badges";
 import { APP_NAME, colors } from "../theme";
@@ -84,7 +85,7 @@ export function FriendsRow({ friends }: { friends: Friend[] }) {
         </Pressable>
       ))}
       <Modal visible={!!sel} transparent animationType="slide" onRequestClose={() => setSel(null)}>
-        <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)" }} onPress={() => setSel(null)} />
+        <Pressable noAnim style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)" }} onPress={() => setSel(null)} />
         <View style={{ backgroundColor: "#1b1c1f", padding: 16, gap: 10, borderTopLeftRadius: 16, borderTopRightRadius: 16 }}>
           <Text style={[s.friendName, { textAlign: "center", fontSize: 17 }]}>{sel?.currentGame?.title ?? sel?.username}</Text>
           {([

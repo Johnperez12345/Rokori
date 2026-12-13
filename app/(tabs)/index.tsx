@@ -1,7 +1,8 @@
 import { Image } from "expo-image";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Pressable } from "../../src/Tap";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, Game, HomeData } from "../../src/api";
 import { useBadges } from "../../src/badges";

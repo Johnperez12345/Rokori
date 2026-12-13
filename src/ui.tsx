@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable } from "./Tap";
 import { colors } from "./theme";
 
 export function Button(p: { title: string; onPress: () => void; variant?: "primary" | "secondary"; loading?: boolean; disabled?: boolean }) {
@@ -54,7 +55,7 @@ export function Select(p: { label: string; value: string; options: { label: stri
         <Ionicons name="chevron-down" size={18} color={colors.muted} />
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={s.backdrop} onPress={() => setOpen(false)}>
+        <Pressable noAnim style={s.backdrop} onPress={() => setOpen(false)}>
           <View style={s.sheet}>
             <ScrollView>
               {p.options.map((o) => (

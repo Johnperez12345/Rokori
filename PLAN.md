@@ -17,3 +17,5 @@ An original game-platform mobile app (Expo + React Native + TypeScript, also exp
 11. [x] Live servers: players in the same server see each other in the 3D world (position sync + in-server chat), Join a friend / pick a server, Servers screen, Server Size per game
 12. [x] Blue unread badges: Chat tab, Add friends, drawer, hamburger dot (`GET /api/badges`)
 13. [ ] Moments feed, Communities/Trades/Plus/Gift Cards, private servers (Plus), avatar items shop
+
+14. [x] Roblox-style polish: tap animations on every button (`src/Tap.tsx`), "Server is full -> Wait to join" dialog, friends chat opens over the game (`src/GameChat.tsx`, never leaves the server), browser shows "Install Rokori to play", game turns the phone to landscape (`src/orientation*.ts`)

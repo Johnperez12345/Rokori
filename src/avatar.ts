@@ -38,4 +38,6 @@ export type Game3DHandle = {
   setColors: (c: AvatarColors) => void;
   setPlayers: (players: RemotePlayer[]) => void;
   addChat: (lines: ChatLine[]) => void;
+  /** opens the "Here" chat panel inside the 3D page */
+  showChat: () => void;
 };

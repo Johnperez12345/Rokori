@@ -124,7 +124,7 @@ export function join(me: Joiner, o: JoinOptions) {
   }
 
   const already = room.members.has(me.userId);
-  if (!already && room.members.size >= room.size) throw new ServerError(409, "This server is full.");
+  if (!already && room.members.size >= room.size) throw new ServerError(409, "This server is full. Please wait for a spot to open.");
   if (current && current !== room.id) leave(me.userId);
 
   const prev = room.members.get(me.userId);

@@ -4,7 +4,7 @@ import { Game3DHandle, Game3DProps, worldUrl } from "./avatar";
 
 // Web: same 3D page in an iframe.
 export const Game3D = forwardRef<Game3DHandle, Game3DProps>(function Game3D(p, ref) {
-  const frame = useRef<{ contentWindow?: { setColors?: (c: unknown) => void; setPlayers?: (l: unknown) => void; addChat?: (l: unknown) => void } } | null>(null);
+  const frame = useRef<{ contentWindow?: { setColors?: (c: unknown) => void; setPlayers?: (l: unknown) => void; addChat?: (l: unknown) => void; showChat?: () => void } } | null>(null);
   const [url] = useState(() => worldUrl(p.mode, p.colors, p.name, p.title, p.chat, p.verified));
   useEffect(() => {
     const on = (e: MessageEvent) => {
@@ -17,6 +17,7 @@ export const Game3D = forwardRef<Game3DHandle, Game3DProps>(function Game3D(p, r
     setColors: (c) => frame.current?.contentWindow?.setColors?.(c),
     setPlayers: (l) => frame.current?.contentWindow?.setPlayers?.(l),
     addChat: (l) => frame.current?.contentWindow?.addChat?.(l),
+    showChat: () => frame.current?.contentWindow?.showChat?.(),
   }));
   return (
     <View style={{ flex: 1 }}>

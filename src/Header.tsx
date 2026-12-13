@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { Pressable } from "./Tap";
 import { colors } from "./theme";
 
 export function Header({ title, right }: { title: string; right?: React.ReactNode }) {

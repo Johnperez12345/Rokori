@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,9 +21,18 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: npm install
+      # makes the phone turn sideways by itself while you are in a game (version matched to the Expo SDK)
+      - run: npx expo install expo-screen-orientation || npm install expo-screen-orientation
       - run: npx expo prebuild --platform android --no-install
       - run: cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: rokori-apk
           path: android/app/build/outputs/apk/release/*.apk
+      # the "Download Rokori" button in the browser points to this release
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Rokori (latest APK)
+          make_latest: true
+          files: android/app/build/outputs/apk/release/*.apk

@@ -1,7 +1,8 @@
 import { Image } from "expo-image";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
-import { FlatList, Pressable, Text, View } from "react-native";
+import { FlatList, Text, View } from "react-native";
+import { Pressable } from "../../src/Tap";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, Friend } from "../../src/api";
 import { useBadges } from "../../src/badges";

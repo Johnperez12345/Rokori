@@ -2,7 +2,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import React from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Modal, ScrollView, Text, View } from "react-native";
+import { Pressable } from "../Tap";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../auth";
 import { cap, useBadges } from "../badges";
@@ -70,7 +71,7 @@ export function Drawer({ visible, onClose }: { visible: boolean; onClose: () => 
             </Pressable>
           </ScrollView>
         </SafeAreaView>
-        <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)" }} onPress={onClose} />
+        <Pressable noAnim style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)" }} onPress={onClose} />
       </View>
     </Modal>
   );

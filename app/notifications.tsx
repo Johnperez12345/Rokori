@@ -1,7 +1,8 @@
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { FlatList, Pressable, Text, View } from "react-native";
+import { FlatList, Text, View } from "react-native";
+import { Pressable } from "../src/Tap";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../src/api";
 import { Header } from "../src/Header";

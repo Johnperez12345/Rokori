@@ -11,6 +11,7 @@ export const Game3D = forwardRef<Game3DHandle, Game3DProps>(function Game3D(p, r
     setColors: (c) => web.current?.injectJavaScript(`window.setColors && window.setColors(${JSON.stringify(c)}); true;`),
     setPlayers: (list) => web.current?.injectJavaScript(`window.setPlayers && window.setPlayers(${JSON.stringify(list)}); true;`),
     addChat: (lines) => web.current?.injectJavaScript(`window.addChat && window.addChat(${JSON.stringify(lines)}); true;`),
+    showChat: () => web.current?.injectJavaScript(`window.showChat && window.showChat(); true;`),
   }));
   if (!API_BASE) {
     return (
