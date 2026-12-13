@@ -1,0 +1,19 @@
+databases:
+  - name: rokori-db
+    plan: free
+
+services:
+  - type: web
+    name: rokori
+    runtime: node
+    plan: free
+    buildCommand: npm install && npx expo export --platform web
+    startCommand: npm run serve
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: rokori-db
+          property: connectionString

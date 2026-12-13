@@ -1,4 +1,3 @@
-import type { Config } from "@netlify/functions";
 import { and, desc, eq, gt, ilike, inArray, or, sql, asc, ne } from "drizzle-orm";
 import { db, users, sessions, games, friendships, notifications, messages, ratings } from "../../db/index.js";
 import {
@@ -654,4 +653,3 @@ function withCors(res: Response) {
   return res;
 }
 
-export const config: Config = { path: "/api/*" };

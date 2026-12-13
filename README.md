@@ -4,17 +4,21 @@ An original dark-themed game-platform app built with **React Native + Expo (Type
 
 ## Tech
 - Expo SDK 58, expo-router, react-native-web
-- Netlify Functions (`netlify/functions/api.mts`, served at `/api/*`)
-- Netlify Database (Postgres) with Drizzle ORM (`db/schema.ts`, migrations in `netlify/database/migrations`)
+- Node server (`server/index.ts`) serving the API (`netlify/functions/api.mts`, at `/api/*`) and the web build (`dist/`)
+- Postgres via `DATABASE_URL` with Drizzle ORM (`db/schema.ts`); migrations in `netlify/database/migrations` run automatically on server start
 
 ## Run locally
 ```bash
 npm install
-netlify dev --port 8889     # web app + API with local database emulation
+export DATABASE_URL=postgres://...   # any Postgres
+npm run build:web && npm run serve   # web app + API on :8889
 npm run ios / npm run android   # native via Expo (point the API base URL at your deployed site)
 ```
 
 ## Roadmap
 Backend, auth screens, Home and tabs are done. Remaining screens (drawer, search, charts, game detail, notifications, chat, add friends) are listed in `PLAN.md`.
 
-For native builds set `EXPO_PUBLIC_API_URL=https://<your-site>.netlify.app`.
+For native builds set `EXPO_PUBLIC_API_URL=https://<your-service>.onrender.com`.
+
+## Deploy on Render
+New → Blueprint → pick this repo (uses `render.yaml`). Then set the GitHub Actions variable `API_URL` to the Render URL and run the **Build APK** workflow.

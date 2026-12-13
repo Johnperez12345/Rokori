@@ -5,7 +5,7 @@ See **PLAN.md** for milestone status — continue from the first unchecked item.
 ## Architecture
 - `db/schema.ts` — Drizzle schema (source of truth). Change it, then `npx drizzle-kit generate --name <verb_thing>`. Never edit applied migrations.
 - `netlify/database/migrations/` — generated + one custom seed migration.
-- `netlify/functions/api.mts` — single router function for all `/api/*` routes (URLPattern table). Bearer-token sessions (SHA-256 hashed tokens in `sessions`).
+- `server/index.ts` — Node http server (API + static `dist/`), runs migrations on boot. `netlify/functions/api.mts` — single router for all `/api/*` routes (name kept from the original Netlify layout) (URLPattern table). Bearer-token sessions (SHA-256 hashed tokens in `sessions`).
 - `netlify/lib/auth.ts` — username/password validation, scrypt hashing, age calc.
 - `app/` (to be created) — expo-router screens. `main` in package.json is `expo-router/entry`, so `app/` must exist for the web export to build.
 
