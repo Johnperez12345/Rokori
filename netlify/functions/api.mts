@@ -666,7 +666,9 @@ route("POST", "/avatar", async (req) => {
   const a = (b.avatar ?? {}) as Record<string, unknown>;
   const owned = list(me.owned);
   const clean: Record<string, string> = {};
-  for (const k of ["skin", "shirt", "pants"]) if (/^#[0-9a-f]{3,6}$/i.test(String(a[k]))) clean[k] = String(a[k]);
+  clean.shirt = "#335FFF";
+  clean.pants = "#2b2d33";
+  for (const k of ["skin"]) if (/^#[0-9a-f]{3,6}$/i.test(String(a[k]))) clean[k] = String(a[k]);
   clean.gender = a.gender === "f" ? "f" : "m";
   clean.items = list(a.items).filter((i) => /^[a-z]+$/.test(i) && (!PRICES[i] || owned.includes(i))).join(",");
   const head = typeof b.head === "string" && b.head.startsWith("data:image/png;base64,") && b.head.length < 150000 ? b.head : null;

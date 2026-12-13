@@ -1,9 +1,10 @@
+import { Image } from "expo-image";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, Game, HomeData } from "../../src/api";
-import { ChartRow, FriendsRow, GameCard, TabRow, TopBar } from "../../src/components/Home";
+import { FriendsRow, GameCard, TabRow, TopBar } from "../../src/components/Home";
 import { Drawer } from "../../src/components/Drawer";
 import { colors } from "../../src/theme";
 
@@ -17,6 +18,7 @@ export default function Home() {
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState("For you");
   const [menu, setMenu] = useState(false);
+  const [plusNote, setPlusNote] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -54,8 +56,10 @@ export default function Home() {
   const list: (Game | null)[] = data.games.length % 2 ? [...data.games, null] : data.games;
   const lists: [string, Game[] | undefined][] = [
     ["Top Trending", charts?.trending],
+    ["Up-and-Coming", charts?.trending],
+    ["Top Playing Now", charts?.mostPlayed],
     ["Top Rated", charts?.topRated],
-    ["Most Played", charts?.mostPlayed],
+    ["Most Popular", charts?.mostPlayed],
   ];
 
   return (
@@ -65,7 +69,7 @@ export default function Home() {
         onMenu={() => setMenu(true)}
         onSearch={() => router.push("/search")}
         onBell={() => router.push("/notifications")}
-        onCoins={() => router.push("/soon?title=Rokur")}
+        onCoins={() => router.push("/rokur")}
       />
       <TabRow active={tab} onChange={setTab} />
       {tab === "Charts" ? (
@@ -75,17 +79,36 @@ export default function Home() {
             games ? (
               <View key={title} style={{ marginBottom: 20 }}>
                 <Text style={{ color: "#fff", fontSize: 22, fontWeight: "800", marginBottom: 6 }}>{title}</Text>
-                {games.map((g, i) => (
-                  <ChartRow key={g.id} game={g} rank={i + 1} />
-                ))}
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                  {games.map((g) => (
+                    <Pressable key={g.id} onPress={() => router.push(`/game/${g.id}`)} style={{ width: 108 }}>
+                      <Image source={{ uri: g.thumbnailUrl }} style={{ width: 108, height: 108, borderRadius: 10 }} contentFit="cover" />
+                      <Text numberOfLines={2} style={{ color: "#fff", fontWeight: "700", marginTop: 6 }}>{g.title}</Text>
+                      <Text style={{ color: colors.muted, fontSize: 12 }}>{g.rating}% · {g.playing} playing</Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
               </View>
             ) : null,
           )}
         </ScrollView>
       ) : tab === "Plus" ? (
-        <View style={{ padding: 24 }}>
-          <Text style={{ color: colors.muted, fontSize: 16 }}>Rokori Plus is coming soon.</Text>
-        </View>
+        <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
+          <Text style={{ color: "#fff", fontSize: 22, fontWeight: "800" }}>Rokori Plus</Text>
+          {["Discounts on avatar items", "Free private servers", "Send Rokur to friends", "Customize your profile and app theme"].map((t) => (
+            <Text key={t} style={{ color: "#ddd" }}>• {t}</Text>
+          ))}
+          <Pressable onPress={() => setPlusNote(true)} style={{ backgroundColor: colors.blue, borderRadius: 10, padding: 14, alignItems: "center" }}>
+            <Text style={{ color: "#fff", fontWeight: "800" }}>Subscribe to Plus</Text>
+          </Pressable>
+          {plusNote ? <Text style={{ color: colors.muted }}>Plus is coming soon. You were not charged.</Text> : null}
+          {data.featured ? (
+            <View style={{ marginTop: 12 }}>
+              <Text style={{ color: "#fff", fontSize: 20, fontWeight: "800", marginBottom: 10 }}>Popular right now</Text>
+              <GameCard game={data.featured} featured />
+            </View>
+          ) : null}
+        </ScrollView>
       ) : (
         <FlatList
           data={list}

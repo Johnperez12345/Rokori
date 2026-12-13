@@ -10,7 +10,7 @@ const KEY = "avatar_colors";
 export async function loadColors(): Promise<AvatarColors> {
   try {
     const raw = await AsyncStorage.getItem(KEY);
-    return raw ? { ...DEFAULT_COLORS, ...JSON.parse(raw) } : DEFAULT_COLORS;
+    return raw ? { ...DEFAULT_COLORS, ...JSON.parse(raw), shirt: DEFAULT_COLORS.shirt, pants: DEFAULT_COLORS.pants } : DEFAULT_COLORS;
   } catch {
     return DEFAULT_COLORS;
   }

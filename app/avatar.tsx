@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../src/api";
-import { AvatarColors, DEFAULT_COLORS, loadColors, PANTS, saveColors, SHIRTS, SKINS } from "../src/avatar";
+import { AvatarColors, DEFAULT_COLORS, loadColors, saveColors, SKINS } from "../src/avatar";
 import { useAuth } from "../src/auth";
 import { Game3D } from "../src/Game3D";
 import { Game3DHandle } from "../src/avatar";
@@ -43,9 +43,10 @@ export default function AvatarScreen() {
         const r = await api<{ avatar: AvatarColors | null; owned: string[]; coins: number; prices: Record<string, number> }>("/avatar");
         setShop(r);
         const next = r.avatar ?? { ...local, items: (local.items ?? "").split(",").filter((i) => !r.prices[i]).join(",") };
-        latest.current = next;
-        saveColors(next);
-        setC(next);
+        const fixed = { ...next, shirt: DEFAULT_COLORS.shirt, pants: DEFAULT_COLORS.pants };
+        latest.current = fixed;
+        saveColors(fixed);
+        setC(fixed);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Something went wrong.");
         latest.current = local;
@@ -91,7 +92,7 @@ export default function AvatarScreen() {
   const [id, label, item, icon] = CATS[tab][sub];
   const art = (key: string, name: string, size: number) =>
     thumbs[key] ? <Image source={{ uri: thumbs[key] }} style={{ width: size, height: size }} /> : <MaterialCommunityIcons name={name as never} size={size * 0.65} color="#fff" />;
-  const swatches = tab === "Body" ? (["skin", SKINS] as const) : tab === "Clothing" ? (["bottom", "pantsc"].includes(id) ? (["pants", PANTS] as const) : (["shirt", SHIRTS] as const)) : null;
+  const swatches = tab === "Body" ? (["skin", SKINS] as const) : null;
   const tile = { borderRadius: 8, backgroundColor: "#2b2d31", alignItems: "center" as const, justifyContent: "center" as const, borderWidth: 2 };
 
   return (
@@ -102,7 +103,7 @@ export default function AvatarScreen() {
           <Ionicons name="chevron-back" size={28} color="#fff" />
         </Pressable>
         <Text style={{ position: "absolute", top: 14, alignSelf: "center", color: "#fff", fontWeight: "700", backgroundColor: "rgba(255,255,255,0.15)", paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8, overflow: "hidden" }}>Customize</Text>
-        <Text style={{ position: "absolute", top: 14, right: 12, color: "#fff", fontWeight: "800" }}>{shop?.coins ?? 0} Rokur</Text>
+        <Text onPress={() => router.push("/rokur")} style={{ position: "absolute", top: 14, right: 12, color: "#fff", fontWeight: "800" }}>{shop?.coins ?? 0} Rokur</Text>
       </View>
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
