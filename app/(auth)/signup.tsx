@@ -1,3 +1,4 @@
+import { Link } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -71,6 +72,12 @@ export default function SignUp() {
         <Button title="Sign Up" onPress={submit} loading={busy} disabled={!birthdate || !username || !password || avail?.ok === false} />
         <Text style={{ color: colors.muted, fontSize: 12, textAlign: "center", marginTop: 14 }}>
           By tapping Sign Up you agree to the Terms of Use and Privacy Policy.
+        </Text>
+        <Text style={{ color: colors.muted, textAlign: "center", marginTop: 24, fontSize: 15 }}>
+          Already have an account?{" "}
+          <Link href="/login" style={{ color: colors.green, fontWeight: "700" }}>
+            Log In
+          </Link>
         </Text>
       </ScrollView>
     </SafeAreaView>

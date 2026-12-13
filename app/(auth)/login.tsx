@@ -36,6 +36,12 @@ export default function Login() {
         <Link href="/recover" style={{ color: colors.muted, textAlign: "center", marginTop: 18, fontSize: 15 }}>
           Forgot password or username?
         </Link>
+        <Text style={{ color: colors.muted, textAlign: "center", marginTop: 28, fontSize: 15 }}>
+          Don't have an account?{" "}
+          <Link href="/signup" style={{ color: colors.green, fontWeight: "700" }}>
+            Sign Up
+          </Link>
+        </Text>
       </ScrollView>
     </SafeAreaView>
   );
